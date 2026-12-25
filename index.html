@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e13">
+<title>BTC Note · 비트코인 차트 노트</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23ffab42' rx='11'/%3E%3Cpath d='M10 28V17M20 30V10M30 23V7' stroke='%230b0e14' stroke-width='5'/%3E%3C/svg%3E">
+</head>
+<body>
+<header><div class="head wrap">
+<a class="brand" href="#chart" aria-label="비트코인 노트 홈"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#ffab42"/><g stroke="#131316" stroke-width="1.7" stroke-linecap="round"><path d="M9 14V27M17 7V23M25 10V20"/><path stroke-width="4.7" d="M9 18V24M17 11V19M25 13V16"/></g></svg>BTC Note</a>
+<nav id="nav" aria-label="화면"></nav>
+<div class="actions"><button class="connection" id="status" title="데이터 상태"><i></i>연결 중</button><button id="refresh" aria-label="전체 데이터 새로고침" class="icon" data-icon="refresh"></button><button class="icon" data-icon="info" id="info" aria-label="데이터 출처와 계산 기준"></button></div>
+</div></header>
+<main class="wrap">
+<div id="ticker">
+<div class="pair"><div class="coin"><svg viewBox="0 0 32 32" width="82%" height="82%" aria-hidden="true"><path fill="white" fill-rule="evenodd" d="M7 6h5V2h2v4h3V2h2v4.2c4 .5 6 2.1 6 5 0 2-.9 3.5-3.1 4.3 2.8.6 4.2 2.5 4.2 4.9 0 3.9-3.2 5.4-7.1 5.6v4h-2v-4h-3v4h-2v-4H6v-3h2c1 0 1.3-.4 1.3-1.4V10.4C9.3 9.5 9 9 8 9H6V6zm7 3v5.4c3.8 0 6.3-.5 6.3-2.7 0-2.4-3.1-2.7-6.3-2.7zm0 8.2v5.7c4.1 0 7.1-.5 7.1-2.8 0-2.2-3.2-2.9-7.1-2.9z"/></svg></div><div><label class="pick"><select id="market" aria-label="거래소 선택"><option value="spot">BTC/USDT</option><option value="perp">BTC/USDT.P</option><option value="upbit">BTC/KRW</option></select></label><span id="venue">Binance · 현물</span></div></div>
+<div id="quote"></div><div id="stats"></div>
+</div>
+<div id="notice" hidden></div>
+<section id="chart" class="page">
+<div class="topgrid">
+<article id="plotCard" class="panel">
+<div class="tools"><div id="tfs" class="seg"></div><div class="actions">
+<div class="control"><button id="overlay" class="plain" aria-expanded="false"><span data-icon="tune"></span><span>지표</span></button><div id="menu" hidden></div></div>
+<button class="icon" id="reset" title="최신 구간으로" aria-label="차트 초기화" data-icon="target"></button>
+<button class="icon" id="expand" title="차트 확대" aria-label="차트 확대" data-icon="expand"></button></div></div>
+<div id="readout"></div><div id="canvasbox"><canvas tabindex="0" aria-label="BTC 캔들 차트. 방향키로 이동하고 더하기와 빼기로 확대하거나 축소할 수 있습니다." id="plot"></canvas><button id="home" hidden>최신 봉 보기</button></div>
+<div class="bottom"><span id="source"></span><span id="timer"></span></div>
+</article>
+<aside class="panel note"><div class="title"><span data-icon="pulse"></span><h2>AI 관점</h2><span id="mlClock" class="muted"></span><button class="icon push" id="save" data-icon="bookmark" title="현재 기준 저장" aria-label="현재 기준 저장"></button></div><div id="analysis"></div></aside>
+</div>
+<div id="decisionStrip"></div>
+<div class="previews" id="summaries"></div>
+</section>
+<section id="intelligence" class="page" hidden>
+<div class="sectionTitle"><h1>AI 전략 분석</h1><div class="seg" id="strategyTimes"></div></div>
+<div id="strategyDetail"></div>
+<details class="panel pad lower" id="modelHelp"><summary>판단 기준과 한계</summary>
+<p>이 브라우저에서 거리 가중 K-최근접 이웃(KNN) 회귀 모델을 실행합니다. 추세, 가격 변화, 변동폭, 거래량, 캔들 모양과 시점이 맞는 체결·선물·온체인 지표를 비교합니다. 과거 3봉 결과가 서로 겹치지 않는 유사 구간을 최대 24개 골라 가까운 구간에 더 높은 가중치를 줍니다. 유사 구간 손익은 미래 수익률이나 확률이 아닙니다.</p>
+<p>롱과 숏 중 유사 구간 평균 순손익이 높은 쪽을 후보로 둡니다. 사례 16개 미만, 위험 대비 평균 손익 0.08 미만, 비용 2배에서 손실, 역추세, 반대 체결 압력, 변동성 급등, 과열된 포지션 또는 오래된 가격은 관망 사유입니다. 진행 봉은 현재 가격을 임시 종가로 가정하며 거래량과 보조 자료는 최근 마감 자료를 유지합니다.</p>
+<p>마감 후 다음 시가에 진입해 최대 3봉 보유합니다. 손절 폭은 최근 3봉 극값까지의 거리에 ATR 0.15배를 더하고 ATR 1.1~1.8배로 제한합니다. 목표 폭은 손절 폭의 1.65배입니다. 같은 봉에서 손절과 목표가가 모두 닿으면 손절로 계산합니다. 편도 수수료 5bp와 슬리피지 2bp를 가정합니다. 펀딩비 정산액·세금·레버리지·강제청산은 손익에서 제외합니다. 1bp는 0.01%입니다.</p>
+<p>보조 입력은 Binance BTCUSDT 무기한의 봉별 미결제약정과 직전 정산 펀딩비, <a href="https://community.coinmetrics.io/" target="_blank" rel="noreferrer">Coin Metrics</a>의 비트코인 일별 거래 수입니다. 거래 수는 해당 일자 시작 후 48시간이 지난 값만 고려합니다. 공개 내역이 짧은 지표는 자료가 겹칠 때만 비교하며, 사용 가능한 지표에 따라 결과가 바뀝니다. 추정 청산맵과 연결 중 받은 청산 표본은 모델에 넣지 않습니다.</p>
+</details></section>
+<section id="futures" class="page" hidden><div class="sectionTitle"><h1>선물 지표</h1><span>Binance USDⓈ-M · BTCUSDT 무기한</span></div><div id="futContent" class="grid"></div></section>
+<section id="liq" class="page" hidden>
+<div class="sectionTitle"><h1>청산맵</h1><span>Binance BTCUSDT 무기한 · 격리 마진 가정</span></div>
+<div class="topgrid"><article class="panel pad"><div class="row"><h2>추정 청산 구간</h2><span class="tag amber">가상 시나리오</span></div><p>시간별 종가에 진입했다고 가정한 청산 가격입니다. 색이 진할수록 여러 진입 시점의 추정가가 겹칩니다.</p>
+<div id="heat"></div><div class="legend"><span class="red">● 롱 청산 추정</span><span class="green">● 숏 청산 추정</span><span>— 실제 시간봉 종가</span></div><p id="heatNote"></p></article>
+<article class="panel pad"><h2>레버리지별 청산가</h2><p>유지증거금률 0.5% · 수수료 제외</p><label>가정 진입가 (USDT)<input id="entry" type="number" min="1" step="any" placeholder="현재 표시 가격"></label><div id="ladder"></div><button class="secondary full" id="useMark">현재 표시 가격으로 계산</button></article></div>
+<article class="panel pad lower"><div class="row"><h2>실제 강제청산 체결</h2><span id="forceState"></span></div><p>이 화면에 연결한 이후 받은 바이낸스 표본입니다. 초당 최대 한 건으로 전체 청산 규모를 나타내지 않습니다.</p><div id="orders"></div></article>
+</section>
+<section id="chain" class="page" hidden><div class="sectionTitle"><h1>온체인</h1><span>Bitcoin 메인넷 · mempool.space</span></div><div id="chainContent" class="grid"></div></section>
+<section id="backtest" class="page" hidden>
+<div class="sectionTitle"><h1>전략 백테스트</h1><span id="btStamp"></span></div>
+<form class="panel btform" id="btForm">
+<label>전략<select id="strategy"><option value="breakout">20봉 돌파 · 10봉 이탈</option><option value="ema">EMA 20 / 50</option></select></label>
+<label>봉 주기<select id="btTf"></select></label>
+<label>편도 수수료 (bp)<input type="number" id="fee" min="0" max="9999" required step="any" value="5"></label>
+<label>슬리피지 (bp)<input type="number" id="slip" min="0" max="9999" required step="any" value="2"></label>
+<label>평가 구간<select id="oos"><option value="0">전체 표본</option><option value="1">마지막 30%</option></select></label>
+<button type="submit" class="primary">다시 계산</button></form>
+<div id="results"></div></section>
+<section id="journal" class="page" hidden><div class="sectionTitle"><h1>복기 기록</h1><span>이 브라우저에 저장된 분석 기준</span></div><div id="journals"></div></section>
+<footer><span>BTC Note &nbsp; · &nbsp; KST</span><button id="explain">데이터 출처 및 분석 기준</button></footer>
+</main>
+<dialog id="modal"><div class="row"><h2>데이터 및 분석 기준</h2><button data-icon="close" aria-label="닫기" class="icon" id="dismiss"></button></div><div id="health"></div></dialog>
+<div id="toast" role="status"></div>
+<script src="seed.js"></script><script src="replay.js"></script><script src="engine.js"></script><script src="graphics.js"></script><script src="model.js"></script><script src="insight.js"></script><script src="app.js"></script>
+</body></html>
