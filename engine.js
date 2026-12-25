@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),last=a=>a.at(-1), green='#32d2a5',red='#
 const steps={'5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000};
 const labels={'5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','1d':'일봉','1w':'주봉'};
 const venues={spot:'Binance · 현물',perp:'Binance · 무기한',upbit:'업비트 · 현물'};
-const opts={ema20:true,ema50:true,levels:true,volume:true,rsi:false,oi:false,funding:false,simulation:false,liquidations:false,aiTrades:false};
+const opts={ema20:true,ema50:true,levels:true,volume:true,rsi:false,oi:false,funding:false,simulation:false,liquidations:false,aiTrades:false,channel:true};
 let market='perp',tf='4h',page='chart',d={...SEED},seen={},via={},busy=new Set(),trades=[],force=false,book=[];
 const keys=()=>market+':'+tf, rows=(k=keys())=>d[k], step=k=>steps[k.split(':')[1]],received=k=>seen[k]||SEED.at;
 const closed=(k=keys())=>rows(k).filter(r=>r[0]+step(k)<=Math.min(received(k),Date.now()));

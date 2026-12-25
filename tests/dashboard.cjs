@@ -1,10 +1,11 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const root=__dirname+'/../',files=['seed.js','replay.js','engine.js','graphics.js','model.js','insight.js','app.js'],src=files.map(f=>fs.readFileSync(root+f,'utf8')).join('\n;');
+const root=__dirname+'/../',files=['seed.js','replay.js','engine.js','graphics.js','model.js','insight.js','trend.js','report.js','signals.js','app.js'],src=files.map(f=>fs.readFileSync(root+f,'utf8')).join('\n;');
 const ctx=new Proxy({measureText:()=>({width:77})},{get:(o,k)=>o[k]||(()=>{})});
 const html=fs.readFileSync(root+'index.html','utf8'),el={};
 for(const [,id] of html.matchAll(/ id="([^"]+)"/g))el[id]={value:'',id,style:{},dataset:{},innerHTML:'',addEventListener(){},checkValidity:()=>true,showModal(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},getContext:()=>ctx,clientWidth:900,clientHeight:412};
 Object.assign(el.fee,{value:'5'});el.slip.value='2';el.strategy.value='breakout';el.oos.value='0';
-const c={console,assert,innerWidth:1330,devicePixelRatio:2,document:{querySelectorAll:()=>[],getElementById:k=>{assert(el[k],k);return el[k]},addEventListener(){}},location:{hash:''},window:{addEventListener(){},scrollTo(){}},localStorage:{getItem:()=>null,setItem(){}},ResizeObserver:class{observe(){}},setInterval(){},setTimeout(){},clearTimeout(){},fetch:async()=>{throw Error('offline')},el};
+const input=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(root+'research/btc4h.json.gz')));
+const c={console,assert,input,innerWidth:1330,devicePixelRatio:2,document:{querySelector:()=>null,querySelectorAll:()=>[],getElementById:k=>{assert(el[k],k);return el[k]},addEventListener(){}},location:{hash:''},window:{addEventListener(){},scrollTo(){}},localStorage:{getItem:()=>null,setItem(){}},ResizeObserver:class{observe(){}},setInterval(){},setTimeout(){},clearTimeout(){},fetch:async()=>{throw Error('offline')},el};
 Object.assign(c,c.window);c.window=c;vm.createContext(c);
 vm.runInContext(src+`
 for(const m of Object.keys(venues)){
@@ -21,8 +22,23 @@ for(const m of Object.keys(venues)){
   $('save').onclick();review();
  }
 }
+for(const stage of Object.keys(stageNames)){
+ signalStage=stage;showExperiment();assert($('experiment').innerHTML.includes(stageNames[stage]));
+ assert(!/NaN|undefined|Infinity/.test($('experiment').innerHTML))
+}
+market='perp';tf='4h';
+const now=input.rows.at(-1)[0]+steps[tf]+30000;
+Date.now=()=>now;
+d[keys()]=input.rows.slice(-999).concat([[now-30000,49435,49440,49430,49435,10,5]]);
+historyAt[keys()]=seen[keys()]=now;factors.funding=input.funding.slice(-500);
+page='signals';render();
+assert($('signalNow').innerHTML.includes('최근 모의 진입 보기'));
+assert($('signalNow').innerHTML.includes('관망'));
+openTrade();assert(offset>0);
+page='chart';draw();assert($('readout').innerHTML.includes('60봉 돌파'));
+seen[keys()]=now-46000;assert.equal(channelSignal(),null);
 info();
 for(const [k,e] of Object.entries(el))if(/NaN|undefined|Infinity/.test(e.innerHTML))throw Error(k+' bad value');
 assert(book.length===18);assert($('journals').innerHTML.length>200);
-console.log('OK: 18 market-interval pairs, all seven views, both strategies, journal, price chart at two widths, no NaN.');
+console.log('OK: 18 market-interval pairs, all eight views, both strategies, journal, price chart at two widths, no NaN.');
 `,c);

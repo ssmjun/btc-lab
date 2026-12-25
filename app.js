@@ -15,7 +15,8 @@ up:'M3 17l6-6 4 4 8-9M15 6h6v6',down:'M3 6l6 6 4-4 8 9m-6 0h6v-6',flat:'M3 12h18
 };
 const icon=(k,size=18,color='currentColor')=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>';
 icons.intelligence='M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8z';
-const pages={chart:'차트 분석',intelligence:'AI 전략',futures:'선물 지표',liq:'청산맵',chain:'온체인',backtest:'백테스트',journal:'복기'};
+icons.signals="M2 12h5l3-8 4 16 3-8h5";
+const pages={chart:'차트 분석',signals:'시그널',intelligence:'AI 전략',futures:'선물 지표',liq:'청산맵',chain:'온체인',backtest:'백테스트',journal:'복기'};
 const $all=q=>Array.from(document.querySelectorAll(q)),item=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>',ink=(n,p=2)=>'<span class="'+tone(n)+'">'+pct(n,p)+'</span>';
 const block=(h,x,cls='')=>'<article class="panel pad '+cls+'"><h2>'+h+'</h2>'+x+'</article>';
 const table=(cols,list)=>'<div class="scroll"><table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+list.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
@@ -55,6 +56,7 @@ function state(){
 }
 function render(){
  tickers();state();
+ if(['chart','signals','backtest'].includes(page))renderSignals();
  if(page==='chart'){showAI();summaries();draw()}
  if(page==='intelligence')showAI(true);
  if(page==='liq')drawLiq();
@@ -111,16 +113,16 @@ function chain(){
 let prevBT='';
 function bt(){
  const target=market+':'+$('btTf').value,r=closed(target),st=$('strategy').value,fee=+$('fee').value,slip=+$('slip').value,oos=$('oos').value==='1';
- const key=[target,r.length,last(r)[0],st,fee,slip,oos,!!seen[target],$('btForm').checkValidity()].join('/');
+ const key=[factorAt.funding,target,r.length,last(r)[0],st,fee,slip,oos,!!seen[target],$('btForm').checkValidity()].join('/');
  if(prevBT===key)return;prevBT=key;
  try{
   if(!$('btForm').checkValidity())throw Error('입력한 비용을 확인하세요.');
-  const z=runBacktest(r,{strategy:st,fee,slip,oos}),dates=z.equity.map((n,i)=>date(z.startTime+step(target)*i).slice(2,16));
+  const z=runBacktest(r,{strategy:st,fee,slip,oos,market,funding:factors.funding}),dates=z.equity.map((n,i)=>date(z.startTime+step(target)*i).slice(2,16));
   $('btStamp').textContent=venues[market]+' · '+labels[$('btTf').value]+' · '+(seen[target]?'마감 봉':'저장본')+' '+z.bars+'개 평가';
   $('results').innerHTML='<div class="panel pad lower">'+metric(['전략 수익률',ink(z.ret)],['단순 보유',ink(z.hold)],['최대 낙폭',ink(z.mdd)],['승률',pct(z.win,1)],['거래 횟수',z.count+'회'])+
   '<div class="legend"><span class="amber">● 전략</span><span class="purple">● 단순 보유</span><span>'+date(z.startTime)+' ~ '+date(z.endTime)+' KST</span></div>'+graph([[z.benchmark,purple],[z.equity,orange]],dates.map(x=>z.endTime-z.startTime>86400000*150?x.slice(0,8):x.slice(3,11)),1,'%')+
-  '<p>'+(st==='ema'?'EMA20이 EMA50보다 높을 때만 보유합니다.':'직전 20봉 고가를 종가로 넘으면 매수하고 직전 10봉 저가를 종가로 밑돌면 정리합니다.')+' 신호 다음 봉의 시가에 체결하고 마지막 보유분은 최종 종가로 정산합니다. 두 방식 모두 1배 매수 또는 현금 기준이며 편도 '+fee+'bp의 수수료와 '+slip+'bp의 슬리피지를 적용합니다. 1bp는 0.01%입니다.</p><small>최대 낙폭은 종가 기준입니다. 펀딩비·강제청산·세금은 제외했습니다. 과거 결과로 미래 수익을 보장할 수 없습니다.</small></div>'+
-  block('모의 거래 내역',z.count?table(['진입 (KST)','종료 (KST)','진입가','종료가','순수익률'],z.trades.slice().reverse().map(t=>[date(t.entryTime),date(t.exitTime)+(t.forced?' · 최종':''),price(t.entry),price(t.exit),ink(t.ret)])):'<p>평가 기간에 진입 조건이 없었습니다.</p>','lower');
+  '<p>'+(st==='ema'?'EMA20이 EMA50보다 높을 때만 보유합니다.':'직전 20봉 고가를 종가로 넘으면 매수하고 직전 10봉 저가를 종가로 밑돌면 정리합니다.')+' 신호 다음 봉의 시가에 체결하고 마지막 보유분은 최종 종가로 정산합니다. 두 방식 모두 1배 매수 또는 현금 기준이며 편도 '+fee+'bp의 수수료와 '+slip+'bp의 슬리피지를 적용합니다. 1bp는 0.01%입니다.</p><small>최대 낙폭은 종가 기준입니다. '+(market==='perp'?'실제 펀딩 '+z.fundingCount+'건 반영 · 거래별 합산 '+pct(z.fundingPct,3)+(z.fundingMissing||z.holdFunding.fundingMissing?' · 일부 정산 누락 (전략 '+z.fundingMissing+'건, 보유 '+z.holdFunding.fundingMissing+'건). 확인된 정산만 포함합니다.':' · 정산 누락 없음. ')+(z.holdExhaustedAt||z.exhaustedAt?'종가 기준 원금 소진 시 해당 계산을 중단했습니다. ':''):'현물은 펀딩비가 없습니다. ')+'진입 시 1배, 수량 고정. 강제청산·세금은 제외했습니다. 과거 결과로 미래 수익을 보장할 수 없습니다.</small></div>'+
+  block('모의 거래 내역',z.count?table(['진입 (KST)','종료 (KST)','진입가','종료가','펀딩 효과','순수익률'],z.trades.slice().reverse().map(t=>[date(t.entryTime),date(t.exitTime)+(t.forced?' · 최종':''),price(t.entry),price(t.exit),market==='perp'?ink(t.fundingPct,3)+(t.fundingMissing?' *':''):'—',ink(t.ret)])):'<p>평가 기간에 진입 조건이 없었습니다.</p>','lower');
  }catch(e){$('results').textContent=e.message;prevBT=''}
 }
 
@@ -138,7 +140,7 @@ function review(){
 function info(){
  const flags=[['선택 차트',keys()],...times().filter(t=>t!==tf).map(t=>[labels[t],market+':'+t]),['미결제약정','oi'],['시간별 약정','oiHist'],['표시 가격과 펀딩비','mark'],['펀딩 정산','fund'],['시간별 선물 가격','perp:1h'],['확정 거래','blocks'],['미확정 거래','pool'],['네트워크 수수료','fees'],['채굴','hash']];
  $('health').innerHTML='<p>한국 시간 기준입니다. 새 시세를 받지 못하면 마지막으로 확인한 자료를 남깁니다.</p>'+table(['항목','자료','마지막 수신'],flags.map(([n,k])=>[n,seen[k]?(waiting(k)?'지연':via[k]||'API'):'저장본',short(received(k))]))+
- '<h3>가격과 분석</h3><p>바이낸스 캔들은 실시간 스트림을 먼저 사용하고 끊기면 공개 API로 갱신합니다. 업비트는 호출 제한에 따라 주기적으로 조회합니다. 차트와 EMA는 진행 봉을 포함합니다. AI 전략 화면에서 마감 신호와 진행 중 임시 신호를 구분하세요. L과 S는 각각 AI 모의 롱과 숏 진입입니다. 추세는 좌우 두 개의 완료 봉으로 확인한 최근 고점·저점 두 쌍으로 정합니다. 지지·저항은 마지막 판단 봉을 뺀 직전 20봉의 저가·고가입니다.</p><h3>선물과 백테스트 겹쳐 보기</h3><p>지표 메뉴에서 OI는 같은 시간축의 미결제약정 수량, F는 펀딩 정산이 있었던 봉입니다. 녹색은 양수, 빨강은 음수입니다. 여러 회차가 한 봉에 속하면 마지막 회차를 표시합니다. B와 S는 20봉 돌파 전략의 모의 진입과 종료, 끝의 별표는 표본 마지막 종가 정산입니다. 매매점은 전체 구간과 기본 비용으로 계산합니다. 무기한 차트의 청산 원은 연결 중 수신한 실제 체결 표본입니다. 빨강은 롱, 녹색은 숏 청산입니다.</p><h3>선물과 온체인</h3><p>선물 자료와 청산맵은 선택 시장에 관계없이 바이낸스 BTCUSDT 무기한 기준입니다. 청산 추정가는 격리 마진, 유지증거금률 0.5%를 가정하며 실제 계좌, 공제액, 수수료를 반영하지 않습니다. 미결제약정과 표시 펀딩비는 20초마다, 네트워크 자료는 1~5분마다 요청합니다.</p><p><a href="https://developers.binance.com/" target="_blank" rel="noreferrer">Binance</a> &nbsp; <a href="https://docs.upbit.com/kr" target="_blank" rel="noreferrer">업비트</a> &nbsp; <a href="https://mempool.space/" target="_blank" rel="noreferrer">mempool.space</a></p>';
+ '<h3>가격과 분석</h3><p>바이낸스 캔들은 실시간 스트림을 먼저 사용하고 끊기면 공개 API로 갱신합니다. 업비트는 호출 제한에 따라 주기적으로 조회합니다. 차트와 EMA는 진행 봉을 포함합니다. AI 전략 화면에서 마감 신호와 진행 중 임시 신호를 구분하세요. 롱·종료 표시는 4시간 돌파 전략의 모의 진입·종료입니다. L과 S는 각각 비교용 AI 모의 롱과 숏 진입입니다. 추세는 좌우 두 개의 완료 봉으로 확인한 최근 고점·저점 두 쌍으로 정합니다. 지지·저항은 마지막 판단 봉을 뺀 직전 20봉의 저가·고가입니다.</p><h3>선물과 백테스트 겹쳐 보기</h3><p>지표 메뉴에서 OI는 같은 시간축의 미결제약정 수량, F는 펀딩 정산이 있었던 봉입니다. 녹색은 양수, 빨강은 음수입니다. 여러 회차가 한 봉에 속하면 마지막 회차를 표시합니다. B와 S는 20봉 돌파 전략의 모의 진입과 종료, 끝의 별표는 표본 마지막 종가 정산입니다. 매매점은 전체 구간과 기본 비용으로 계산합니다. 무기한 차트의 청산 원은 연결 중 수신한 실제 체결 표본입니다. 빨강은 롱, 녹색은 숏 청산입니다.</p><h3>선물과 온체인</h3><p>선물 자료와 청산맵은 선택 시장에 관계없이 바이낸스 BTCUSDT 무기한 기준입니다. 청산 추정가는 격리 마진, 유지증거금률 0.5%를 가정하며 실제 계좌, 공제액, 수수료를 반영하지 않습니다. 미결제약정과 표시 펀딩비는 20초마다, 네트워크 자료는 1~5분마다 요청합니다.</p><p><a href="https://developers.binance.com/" target="_blank" rel="noreferrer">Binance</a> &nbsp; <a href="https://docs.upbit.com/kr" target="_blank" rel="noreferrer">업비트</a> &nbsp; <a href="https://mempool.space/" target="_blank" rel="noreferrer">mempool.space</a></p>';
  $('modal').showModal()
 }
 function choose(t){
@@ -148,6 +150,10 @@ function choose(t){
 }
 function navigate(){
  const id=location.hash.slice(1);page=Object.hasOwn(pages,id)?id:'chart';
+ $('market').disabled=page==='signals';
+ if(page==='signals'&&!isSignalChart()){
+  market='perp';$('market').value=market;choose('4h');ticker()
+ }
  $all('.page').forEach(p=>p.hidden=p.id!==page);$all('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+page));
  $('plotCard').classList.remove('big');$('expand').innerHTML=icon('expand');window.scrollTo(0,0);render();if(active)background()
 }
@@ -159,7 +165,7 @@ function init(){
  $('strategyTimes').innerHTML=$('tfs').innerHTML;
  $('btTf').innerHTML=Object.keys(steps).map(k=>'<option value="'+k+'">'+labels[k]+'</option>').join('');$('btTf').value=tf;
  $('market').value=market;
- $('menu').innerHTML=Object.keys(opts).map((k,i)=>'<label><input type="checkbox" data-opt="'+k+'" '+(opts[k]?'checked':'')+'>'+['EMA 20','EMA 50','지지와 저항','거래량','RSI 14','미결제약정 (선물)','펀딩 정산 (선물)','돌파 전략 매매점','실제 청산 (무기한)','AI 롱·숏 모의 진입'][i]+'</label>').join('');
+ $('menu').innerHTML=Object.keys(opts).map((k,i)=>'<label><input type="checkbox" data-opt="'+k+'" '+(opts[k]?'checked':'')+'>'+['EMA 20','EMA 50','지지와 저항','거래량','RSI 14','미결제약정 (선물)','펀딩 정산 (선물)','돌파 전략 매매점','실제 청산 (무기한)','AI 롱·숏 모의 진입','4시간 돌파 시그널'][i]+'</label>').join('');
  $('menu').onchange=e=>{const key=e.target.dataset.opt;
  if(key==='liquidations'&&e.target.checked&&market!=='perp'){e.target.checked=false;toast('BTC/USDT.P 무기한 차트를 선택해 주세요.');return}
  opts[key]=e.target.checked;loadOI();draw()};
@@ -168,6 +174,8 @@ function init(){
  document.addEventListener('click',e=>{
   const elem=e.target.closest('button');if(!e.target.closest('.control')){$('menu').hidden=true;$('overlay').setAttribute('aria-expanded','false')}
   if(!elem)return;let a=elem.dataset;
+  if(a.latest)openTrade();
+  if(a.stage&&Object.hasOwn(stageNames,a.stage)){signalStage=a.stage;showExperiment()}
   if(a.t)choose(a.t);if(a.link)location.hash=a.link;
   if(a.del!=null){if(elem.textContent==='삭제 확인'){book.splice(+a.del,1);saveBook();review()}else elem.textContent='삭제 확인'}
  });
@@ -182,7 +190,7 @@ function init(){
  $('save').onclick=()=>{const {end,top,bottom,close}=study(),k=keys();if(book.some(x=>x.k===k&&x.end===end)){location.hash='journal';return}
  book.unshift({k,end,top,bottom,close,side:aiCache?.model?.signal.signal??0});book=book.slice(0,36);if(saveBook())toast('복기 기준을 저장했습니다. 복기 탭에서 확인하세요.');showAI()};
  window.addEventListener('hashchange',navigate);
- bindCanvas();navigate();active=true;start();setInterval(()=>{state();if((page==='chart'||page==='intelligence')&&aiCache&&aiCache.live!==!!current(keys()))schedule()},1000)
+ bindCanvas();navigate();active=true;start();setInterval(()=>{state();if(page==='signals'||page==='chart'){if(!!signalCache?.result&&!current(keys())){signalCache=null;renderSignals()}}if((page==='chart'||page==='intelligence')&&aiCache&&aiCache.live!==!!current(keys()))schedule()},1000)
 }
 init();
 

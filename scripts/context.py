@@ -65,9 +65,15 @@ def history(key, url, now):
             continue
         if t in output or not math.isfinite(value) or (key != "funding" and value <= 0):
             raise ValueError("자료 중복 또는 값 오류")
-        output[t] = value
+        if key == "funding":
+            mark = float(r.get("markPrice") or 0)
+            output[t] = (value, mark if math.isfinite(mark) and mark > 0 else None)
+        else:
+            output[t] = value
     if not output:
         raise ValueError("사용 가능한 자료 없음")
+    if key == "funding":
+        return [(t, *output[t]) for t in sorted(output)]
     return sorted(output.items())
 
 

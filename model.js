@@ -27,7 +27,12 @@ const BTCModel = (() => {
     if(!Number.isFinite(x.asof)||a.at(-1)[0]+x.step>x.asof)throw Error("미완성 봉이 포함됐습니다.");
   }
   function features(input) {
-    const {rows:a,step,oi=[],funding=[],chain=[]}=input, c=a.map(b=>b[4]);
+    const {rows:a,step,oi=[],funding:events=[],chain=[]}=input, c=a.map(b=>b[4]);
+    // Historical files may normalize cash-flow timestamps to the 8 h grid.
+    // Only use a rate as a feature after its actual publication time.
+    const published=input.fundingRawTimes?.length?
+      new Map(input.fundingRawTimes.map(t=>[t-t%FUNDING_INTERVAL,t])):null;
+    const funding=published?events.map(([t,rate])=>[published.get(t)??t,rate]):events;
     const tr=a.map((b,i)=>Math.max(b[2],c[i-1]??b[1])-Math.min(b[3],c[i-1]??b[1]));
     const atr=smoothed(tr,14), e=smoothed(c,20,2/21), slow=smoothed(c,50,2/51);
     const dif=c.slice(1).map((v,i)=>v-c[i]);
@@ -72,8 +77,42 @@ const BTCModel = (() => {
     const risk=side>0?f.longRisk:f.shortRisk;
     return {entry,stop:entry-side*risk,target:entry+side*1.65*risk,risk};
   }
+  // Binance BTCUSDT USD-M. The published timestamp may lag the UTC settlement
+  // by milliseconds. Normalize only cash flows. Indicators retain publication time.
+  const FUNDING_INTERVAL=8*3600000;
+  const noFunding=()=>({fundingPct:0,fundingCount:0,fundingMissing:0});
+  function createFunding(events=[]) {
+    const slots=new Map();
+    for(const [ms,rate,mark] of events){
+      if(!Number.isSafeInteger(ms)||ms<0)throw Error("펀딩 정산 시각 오류");
+      const t=ms%FUNDING_INTERVAL<60000?ms-ms%FUNDING_INTERVAL:ms;
+      const valid=Number.isFinite(rate)&&Number.isFinite(mark)&&mark>0;
+      const value=valid?rate*mark:null;
+      // A duplicate cannot be charged twice. Conflicting values are unknown.
+      slots.set(t,slots.has(t)&&slots.get(t)!==value?null:value);
+    }
+    const times=[...slots.keys()].sort((a,b)=>a-b);
+    return function funding(entryMs,exitExclusiveMs,entry,side) {
+      if(![entryMs,exitExclusiveMs].every(Number.isSafeInteger)||exitExclusiveMs<entryMs||
+         !Number.isFinite(entry)||entry<=0||Math.abs(side)!==1)throw Error("펀딩 계산 입력 오류");
+      const result=noFunding();
+      // An entry at the settlement instant does not earn/pay that settlement.
+      result.fundingMissing=Math.max(0,Math.ceil(exitExclusiveMs/FUNDING_INTERVAL)
+        -Math.floor(entryMs/FUNDING_INTERVAL)-1);
+      let lo=0,hi=times.length;
+      while(lo<hi){const m=(lo+hi)>>1;if(times[m]<=entryMs)lo=m+1;else hi=m}
+      for(let i=lo;i<times.length&&times[i]<exitExclusiveMs;i++){
+        const t=times[i],value=slots.get(t);
+        if(t%FUNDING_INTERVAL===0)result.fundingMissing--;
+        if(value==null){result.fundingMissing++;continue}
+        result.fundingPct-=side*value/entry*100;
+        result.fundingCount++;
+      }
+      return result;
+    };
+  }
   // Stop first if both levels are crossed inside a single OHLC candle.
-  function settle(a,i,f,side,bps) {
+  function settle(a,i,f,side,bps,funding=noFunding) {
     const p=plan(f,side,a[i+1][1]);
     let j=i+1,reason='time',exit=a[i+H][4];
     for(;j<=i+H;j++){
@@ -85,7 +124,12 @@ const BTCModel = (() => {
     }
     j=Math.min(j,i+H);
     const gross=side*(exit/p.entry-1)*100,cost=bps/100*(1+exit/p.entry);
-    return {...p,side,exit,j,reason,gross,cost,net:gross-cost,entryTime:a[i+1][0],exitBar:a[j][0]};
+    const entryTime=a[i+1][0],exitBar=a[j][0];
+    // A target/stop fill has no reliable intrabar time. Include funding through
+    // its bar open only. A time exit holds until just before the next bar opens.
+    const until=exitBar+(reason==='time'?entryTime-a[i][0]:1);
+    const paid=funding(entryTime,until,p.entry,side);
+    return {...p,side,exit,j,reason,gross,cost,net:gross-cost+paid.fundingPct,entryTime,exitBar,...paid};
   }
   function dist(a,b){
     let d=0;
@@ -98,10 +142,10 @@ const BTCModel = (() => {
     }
     return Math.sqrt(d/count);
   }
-  function predict(f,features,outcomes,i){
+  function predict(f,features,outcomes,i,first=BURN){
     const candidates=[];
     // Purge the current bar as well as all unresolved future labels.
-    for(let j=BURN;j+H<i;j++)candidates.push({j,d:dist(f,features[j])});
+    for(let j=first;j+H<i;j++)candidates.push({j,d:dist(f,features[j])});
     candidates.sort((x,y)=>x.d-y.d||y.j-x.j);
     const selected=[],used=new Set();
     for(const pt of candidates){
@@ -116,6 +160,8 @@ const BTCModel = (() => {
       const trades=selected.map(p=>outcomes[p.j][side]);
       const weighted=fn=>trades.reduce((s,t,k)=>s+weights[k]*fn(t),0)/sum;
       return {edge:weighted(t=>t.net),riskUnits:weighted(t=>t.net*t.entry/(100*t.risk)),
+        fundingPct:weighted(t=>t.fundingPct),fundingCount:trades.reduce((n,t)=>n+t.fundingCount,0),
+        fundingMissing:trades.reduce((n,t)=>n+t.fundingMissing,0),
         wins:trades.filter(t=>t.net>0).length,costStress:weighted(t=>t.net-t.cost)};
     }
     const long=sideStats(1),short=sideStats(-1);
@@ -123,6 +169,7 @@ const BTCModel = (() => {
     const best=candidate>0?long:short;
     const rejects=[];
     if(selected.length<16)rejects.push('sample');
+    if(long?.fundingMissing||short?.fundingMissing)rejects.push('funding');
     if(f.shock)rejects.push('shock');
     if(!candidate||best.edge<=0||best.riskUnits<.08)rejects.push('edge');
     if(best&&best.costStress<=0)rejects.push('cost');
@@ -140,17 +187,68 @@ const BTCModel = (() => {
     let equity=1,peak=1,drawdown=0;
     for(const v of trades){equity*=1+v.net/100;peak=Math.max(peak,equity);drawdown=Math.min(drawdown,100*(equity/peak-1))}
     return {count:trades.length,returnPct:round(100*(equity-1)),drawdown:round(drawdown),
+      // Sum in percentage points of each trade's entry notional, not compounded.
+      fundingPct:round(trades.reduce((n,t)=>n+(t.fundingPct??0),0)),
+      fundingCount:trades.reduce((n,t)=>n+(t.fundingCount??0),0),
+      fundingMissing:trades.reduce((n,t)=>n+(t.fundingMissing??0),0),
       average:trades.length?round(mean(trades.map(t=>t.net))):null,
       win:trades.length?round(100*trades.filter(t=>t.net>0).length/trades.length):null,
       stressed:round(100*(trades.reduce((e,t)=>e*(1+(t.net-t.cost)/100),1)-1))};
   }
-  function fit(input,{fee=5,slip=2}={}){
+  function prepare(input,{fee=5,slip=2,window=input.rows?.length,legacy=false}={}){
     validate(input);
     if(![fee,slip].every(v=>Number.isFinite(v)&&v>=0&&v<1000))throw Error('비용은 각각 0 이상 1,000bp 미만으로 입력하세요.');
+    if(!Number.isSafeInteger(window)||window<120)throw Error('비교 범위는 최소 120봉입니다.');
     const a=input.rows,n=a.length,ff=features(input),last=ff.at(-1),step=input.step;
+    const perp=input.market==='perp',funding=perp?createFunding(input.funding):noFunding;
+    // Legacy signals preserve pre-upgrade training labels. Test executions
+    // below always settle actual funding, including in this comparison.
+    const train=legacy?noFunding:funding;
     const outcomes=ff.map((f,i)=>!f||i+H>=n?null:
-      ({1:settle(a,i,f,1,fee+slip),'-1':settle(a,i,f,-1,fee+slip)}));
-    const prediction=i=>predict(ff[i],ff,outcomes,i);
+      ({1:settle(a,i,f,1,fee+slip,train),'-1':settle(a,i,f,-1,fee+slip,train)}));
+    const first=i=>BURN+Math.max(0,i+1-window);
+    const prediction=i=>predict(ff[i],ff,outcomes,i,first(i));
+    function evaluate(from=Math.max(100,Math.floor(.70*n)),to=n){
+      if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from<100||from+H>to||to>n)
+        throw Error('평가 기간 오류');
+      const strategies={ai:[],breakout:[],pullback:[],reversal:[]};
+      const allowed={ai:0,breakout:0,pullback:0,reversal:0};
+      for(let i=from-1;i+H<to;i++){
+        const f=ff[i],p=allowed.ai>i?null:prediction(i);
+        for(const key of Object.keys(strategies)){
+          if(allowed[key]>i)continue;
+          const side=key==='ai'?p.signal:(f.shock?0:f[key]);
+          if(!side)continue;
+          const trade=legacy?settle(a,i,f,side,fee+slip,funding):outcomes[i][side];
+          strategies[key].push({...trade,signalTime:f.time});
+          allowed[key]=trade.j;
+        }
+      }
+      const result={};
+      for(const [key,trades] of Object.entries(strategies)){
+        result[key]={...summarize(trades),long:summarize(trades.filter(t=>t.side>0)),
+          short:summarize(trades.filter(t=>t.side<0)),trades};
+      }
+      const start=a[from][0],end=a[to-1][0]+step,entry=a[from][1],ratio=a[to-1][4]/entry;
+      const holdFunding=funding(start,end,entry,1);
+      let holdExhaustedAt=null,cash=0;
+      if(perp)for(let i=from;i<to;i++){
+        const t=a[i][0],r=a[i][4]/entry;
+        cash+=funding(i===from?t:t-1,t+step,entry,1).fundingPct;
+        if(100*r-(fee+slip)/100*(1+r)+cash<=0){holdExhaustedAt=t+step;break}
+      }
+      return {from:start,to:end,bars:to-from,fee,slip,perp,window,legacy,holdFunding,holdExhaustedAt,
+        hold:holdExhaustedAt?-100:100*(ratio-1)-(fee+slip)/100*(1+ratio)+holdFunding.fundingPct,strategies:result};
+    }
+    return {a,n,ff,last,step,outcomes,prediction,evaluate};
+  }
+  // from = first entry row; to = exclusive end. Rolling neighbor windows
+  // retain causal EMA/ATR warmup from the start of the supplied history.
+  function walkForward(input,{from=999,to=input.rows.length,window=999,...options}={}){
+    return prepare(input,{...options,window}).evaluate(from,to);
+  }
+  function fit(input,{fee=5,slip=2}={}){
+    const {a,n,ff,last,step,outcomes,prediction,evaluate}=prepare(input,{fee,slip});
     const stale=Boolean(input.stale)||input.asof-last.time>=step;
     const asOf=prediction(n-1);
     if(stale){asOf.signal=0;asOf.rejects.unshift('stale')}
@@ -171,29 +269,9 @@ const BTCModel = (() => {
       f.ext=last.ext.slice();f.oiPct=last.oiPct;f.fundPct=last.fundPct;f.taker=last.taker;
       return predict(f,ff,outcomes,n);
     }
-    function evaluate(){
-      const from=Math.max(100,Math.floor(.70*n)),strategies={ai:[],breakout:[],pullback:[],reversal:[]};
-      const allowed={ai:0,breakout:0,pullback:0,reversal:0};
-      for(let i=from-1;i+H<n;i++){
-        const f=ff[i],p=prediction(i);
-        for(const key of Object.keys(strategies)){
-          const side=key==='ai'?p.signal:(f.shock?0:f[key]);
-          if(!side||allowed[key]>i)continue;
-          const trade=outcomes[i][side];
-          strategies[key].push({...trade,signalTime:f.time});
-          allowed[key]=trade.j;
-        }
-      }
-      const result={};
-      for(const [key,trades] of Object.entries(strategies)){
-        result[key]={...summarize(trades),long:summarize(trades.filter(t=>t.side>0)),
-          short:summarize(trades.filter(t=>t.side<0)),trades};
-      }
-      return {from:a[from][0],to:last.time,bars:n-from,fee,slip,hold:100*(a.at(-1)[4]/a[from][1]-1)-(fee+slip)/100*(1+a.at(-1)[4]/a[from][1]),strategies:result};
-    }
     return {signal,preview,evaluate};
   }
-  return {fit,features,settle,plan};
+  return {fit,features,settle,plan,createFunding,summarize,walkForward};
 })();
 if(typeof module!=='undefined'&&module.exports){
   module.exports=BTCModel;

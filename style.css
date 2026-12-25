@@ -65,3 +65,26 @@ dialog{border:1px solid #354050;border-radius:16px;background:#161b24;max-width:
 @media(max-width:680px){.note{order:-1}#mlClock{font-size:12px}.topgrid:has(.note){display:flex;flex-direction:column}#analysis{display:grid;grid-template-columns:1fr 1fr;padding:13px 15px;gap:12px}#analysis .liveOpinion,#analysis .detailsButton,#analysis .next,#analysis>.break,#analysis>div{grid-column:1/-1}.liveOpinion .direction{font-size:26px}#analysis .pairScore>div{flex-direction:row;align-items:center;justify-content:space-between;padding:7px 10px}.pairScore b{font-size:16px}.liveOpinion>p{min-height:0}#analysis .break{padding-top:0}#analysis>div:nth-child(3),#analysis .next{display:none}.scenarioBar{grid-template-columns:1fr 1fr}.scenarioBar>div:first-child:not(.scenario){grid-column:1/-1}.sectionTitle .seg{margin-top:10px}#plotCard{min-height:425px}nav{gap:16px}}
 
 .miniLive{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}.note .now{margin-top:6px}#analysis .liveOpinion .tag{flex-shrink:0}
+/* Perpetual 4h signals */
+.sgBar,.sgBar>span,.sgTitle,.sgRules,.sgHead{display:flex;align-items:center;gap:12px}
+.sgBar{width:100%;padding:15px 20px;margin-bottom:var(--gap);justify-content:space-between;text-align:left;font-size:15px;border-color:#3d3930}
+.sgBar:hover{background:#1a202a;border-color:#776144}
+.sgBar>span:first-child{font-weight:650;white-space:nowrap}
+.sgBar>span:nth-child(2){color:#c3cdda;font-size:14px}
+.sgBar>b{font-size:14px;color:var(--blue);white-space:nowrap}
+.sgTitle{justify-content:space-between;margin:28px 0 14px;flex-wrap:wrap}
+.sgRules{flex-wrap:wrap;margin:17px 0}
+.sgHead{flex-direction:column;align-items:flex-start;gap:5px}
+.sgHead strong{font-size:30px;line-height:1.3}
+.sgNow{background:linear-gradient(105deg,#171e28,#12161e 74%)}
+.sgNow .metrics{padding:18px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.sgNow .metrics b,#experiment .metrics b{display:block;font-size:20px}
+.sgNow .metrics small,#experiment .metrics small,.sgRules .tag{font-size:14px}
+#experiment .row,.sgNow .row{flex-wrap:wrap;gap:10px;margin-bottom:15px}
+#experiment .scroll{max-width:100%}
+#experiment h3{margin:0}
+#experiment .pad,#experiment{min-width:0}
+#experiment .graph{display:block;max-height:310px}
+.caution{margin:0 0 var(--gap)}.caution a{color:#ffc977;text-decoration:underline}
+@media(max-width:1250px) and (min-width:991px){nav{gap:15px}nav svg{display:none}nav a{font-size:14px}}
+@media(max-width:790px){.sgBar{padding:13px 14px;flex-wrap:wrap;gap:7px}.sgBar>span:nth-child(2){order:3;width:100%}.sgBar>b{font-size:13px}.sgTitle .seg{width:100%;flex:auto;justify-content:space-between}.sgTitle .seg button{padding:0 6px;font-size:14px}.sgHead strong{font-size:25px}.sgRules{gap:6px}.sgRules .tag{font-size:13px}.sgNow .metrics b,#experiment .metrics b{font-size:18px}}

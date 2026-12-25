@@ -54,6 +54,21 @@ function draw(){
  if(opts.ema20)curve(fast,y,orange,1.65);
  if(opts.ema50)curve(slow,y,purple,1.65);
  let extraRead='';
+ if(opts.channel&&isSignalChart()){
+  const q=channelSignal();
+  if(q){
+   const event=(t,txt,col,under)=>{
+    const i=a.findIndex(b=>b[0]===t);if(i<0)return;
+    const yy=under?Math.min(y(a[i][3])+14,base-12):Math.max(12,y(a[i][2])-14);
+    pill(txt,Math.max(0,x(i)-13),yy,'#0c1219',col);
+   };
+   for(const trade of q.trades){event(trade.entryTime,trade.side>0?'롱':'숏',trade.side>0?green:red,true);event(trade.exitBar,'종료',orange,false)}
+   if(q.position)event(q.position.entryTime,q.position.side>0?'롱':'숏',q.position.side>0?green:red,true);
+   if(q.confirmed)event(q.plan.time,q.confirmed>0?'롱':'숏',q.confirmed>0?green:red,true);
+   if(q.plan.signal&&!q.position&&!q.confirmed)event(q.plan.time,'보류',gray,false);
+   extraRead+='<span class="amber">60봉 돌파 · 모의</span>'
+  }
+ }
  if(opts.aiTrades&&aiCache?.k===keys()){
   const points=getValidation(aiCache).strategies.ai.trades;
   for(const point of points){
