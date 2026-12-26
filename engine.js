@@ -155,7 +155,7 @@ function syncDay(){
 }
 function start(){
  all();connect();liquidation();syncDay();connectDay();
- setInterval(()=>{if(!document.hidden&&dayVisible())syncDay()},8500);
+ setInterval(()=>{if(!document.hidden&&(dayVisible()||page==='research'))syncDay()},8500);
  setInterval(()=>{if(!document.hidden&&Date.now()-quoteWS>6000)pull(keys())},8500);
  setInterval(()=>{if(!document.hidden&&market==='upbit')background()},11500);
  setInterval(()=>{if(!document.hidden){extra('oi');extra('mark');ticker()}},20000);

@@ -1,0 +1,24 @@
+{
+  "development": "2023–24",
+  "confirmation": "2025",
+  "test": "2026-01-01T00:00:00Z/2026-12-25T16:00:00Z",
+  "historical_check": "2020–22",
+  "tested": 720,
+  "development_pass": {"n_min":45, "positive":["year23","year24","stress","less"]},
+  "confirmation_pass": {"n_min":15, "positive":["stress","less"]},
+  "rank": "train.stress / max(1,-train.dd) * min(train.n/90,1)",
+  "primary": "settlement",
+  "primary_frame": "5m",
+  "no_promotion_after_test": true,
+  "monitor_gate_primary_each_test_and_historical_check": {"n_min":15,"positive":["stress","less","net"]},
+  "parameters": {
+    "settlement":[1,"long","follow",3],
+    "follow16":[1,"long","follow",2],
+    "any16":[1,"long","any",2],
+    "both24":[1,"both","follow",3],
+    "zero24":[0,"long","follow",3],
+    "failed8":[1,"long","follow",1]
+  },
+  "frames": {"zero24":["15m"], "default":["5m","15m","1h"]},
+  "sensitivity_primary_only": {"lower_threshold_bp": [-0.1,-0.3], "delay_extra_bars":1, "triple_cost":true}
+}

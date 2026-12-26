@@ -17,7 +17,8 @@ const icon=(k,size=18,color='currentColor')=>'<svg width="'+size+'" height="'+si
 icons.intelligence='M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8z';
 icons.signals="M2 12h5l3-8 4 16 3-8h5";
 icons.intraday='M13 2 4 14h7l-1 8 10-12h-8Z';
-const pages={chart:'차트 분석',intraday:'단타',signals:'4시간 전략',intelligence:'AI 전략',futures:'선물 지표',liq:'청산맵',chain:'온체인',backtest:'백테스트',journal:'복기'};
+icons.research='M5 3v18M2 7h6m8-4v18m-3-6h6M8 16l4-6 4 1 5-7';
+const pages={chart:'차트 분석',intraday:'단타',research:'펀딩 전략',signals:'4시간 전략',intelligence:'AI 전략',futures:'선물 지표',liq:'청산맵',chain:'온체인',backtest:'백테스트',journal:'복기'};
 const $all=q=>Array.from(document.querySelectorAll(q)),item=(k,v)=>'<div><small>'+k+'</small><b>'+v+'</b></div>',ink=(n,p=2)=>'<span class="'+tone(n)+'">'+pct(n,p)+'</span>';
 const block=(h,x,cls='')=>'<article class="panel pad '+cls+'"><h2>'+h+'</h2>'+x+'</article>';
 const table=(cols,list)=>'<div class="scroll"><table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+list.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
@@ -58,6 +59,7 @@ function state(){
 function render(){
  tickers();state();
  if(page==='intraday')renderDay();
+ if(page==='research')renderEvent();
  if(page==='signals'||page==='backtest'||(page==='chart'&&!dayActive()))renderSignals();
  if(page==='chart'){
   const intra=dayActive();$('shortStrip').hidden=!intra;$('dayNote').hidden=!intra;$('aiNote').hidden=intra;$('decisionStrip').hidden=intra;
@@ -157,7 +159,10 @@ function choose(t){
 }
 function navigate(){
  const id=location.hash.slice(1);page=Object.hasOwn(pages,id)?id:'chart';
- $('market').disabled=page==='signals'||page==='intraday';
+ $('market').disabled=['signals','intraday','research'].includes(page);
+ if(page==='research'&&(market!=='perp'||tf!=='5m')){
+  market='perp';$('market').value=market;choose('5m');ticker()
+ }
  if(page==='intraday'&&!dayActive()){
   market='perp';$('market').value=market;choose(dayFrames.includes(tf)?tf:'5m');ticker()
  }
@@ -185,6 +190,7 @@ function init(){
   const elem=e.target.closest('button');if(!e.target.closest('.control')){$('menu').hidden=true;$('overlay').setAttribute('aria-expanded','false')}
   if(!elem)return;let a=elem.dataset;
   if(a.latest)openTrade();
+  if(a.wait||a.sample||a.weight)eventClick(a);
   if(a.day||a.dmode||a.dphase||a.dchart)dayClick(a);
   if(a.stage&&Object.hasOwn(stageNames,a.stage)){signalStage=a.stage;showExperiment()}
   if(a.t)choose(a.t);if(a.link)location.hash=a.link;
@@ -201,7 +207,7 @@ function init(){
  $('save').onclick=()=>{const {end,top,bottom,close}=study(),k=keys();if(book.some(x=>x.k===k&&x.end===end)){location.hash='journal';return}
  book.unshift({k,end,top,bottom,close,side:aiCache?.model?.signal.signal??0});book=book.slice(0,36);if(saveBook())toast('복기 기준을 저장했습니다. 복기 탭에서 확인하세요.');showAI()};
  window.addEventListener('hashchange',navigate);
- bindCanvas();navigate();active=true;start();setInterval(()=>{state();dayTick();if(page==='signals'||(page==='chart'&&!dayActive())){if(!!signalCache?.result&&!current(keys())){signalCache=null;renderSignals()}}if(((page==='chart'&&!dayActive())||page==='intelligence')&&aiCache&&aiCache.live!==!!current(keys()))schedule()},1000)
+ bindCanvas();navigate();active=true;start();setInterval(()=>{state();dayTick();if(page==='research'&&!document.hidden)renderEvent();if(page==='signals'||(page==='chart'&&!dayActive())){if(!!signalCache?.result&&!current(keys())){signalCache=null;renderSignals()}}if(((page==='chart'&&!dayActive())||page==='intelligence')&&aiCache&&aiCache.live!==!!current(keys()))schedule()},1000)
 }
 init();
 

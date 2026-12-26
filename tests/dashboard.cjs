@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const root=__dirname+'/../',files=['seed.js','replay.js','engine.js','graphics.js','model.js','insight.js','trend.js','report.js','signals.js','intraday.js','intraday-report.js','intraday-ui.js','app.js'],src=files.map(f=>fs.readFileSync(root+f,'utf8')).join('\n;');
+const root=__dirname+'/../',files=['seed.js','replay.js','engine.js','graphics.js','model.js','insight.js','trend.js','report.js','signals.js','intraday.js','intraday-report.js','intraday-ui.js','settlement.js','event-report.js','event-ui.js','app.js'],src=files.map(f=>fs.readFileSync(root+f,'utf8')).join('\n;');
 const ctx=new Proxy({measureText:()=>({width:77})},{get:(o,k)=>o[k]||(()=>{})});
 const html=fs.readFileSync(root+'index.html','utf8'),el={};
 for(const [,id] of html.matchAll(/ id="([^"]+)"/g))el[id]={value:'',id,style:{},dataset:{},innerHTML:'',addEventListener(){},checkValidity:()=>true,showModal(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},getContext:()=>ctx,clientWidth:900,clientHeight:412};
@@ -39,6 +39,12 @@ page='chart';draw();assert($('readout').innerHTML.includes('60봉 돌파'));
 seen[keys()]=now-46000;assert.equal(channelSignal(),null);
 info();
 for(const [k,e] of Object.entries(el))if(/NaN|undefined|Infinity/.test(e.innerHTML))throw Error(k+' bad value');
+page='research';tf='5m';render();
+assert($('evNow').innerHTML.includes('확인'));
+for(const wait of ['5m','15m','1h'])for(const sample of ['test','early','recent','full'])for(const weight of ['1','0.25','0.5']){
+ eventClick({wait,sample,weight});
+ for(const k of ['evStats','evRisk','evCompare'])assert($(k).innerHTML.length>90&&!/NaN|undefined|Infinity/.test($(k).innerHTML));
+}
 assert(book.length===18);assert($('journals').innerHTML.length>200);
-console.log('OK: 18 market-interval pairs, all nine views, both strategies, journal, price chart at two widths, no NaN.');
+console.log('OK: 18 market-interval pairs, all ten views, both strategies, journal, price chart at two widths, no NaN.');
 `,c);
