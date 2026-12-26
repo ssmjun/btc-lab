@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),last=a=>a.at(-1), green='#32d2a5',red='#
 const steps={'5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000};
 const labels={'5m':'5분','15m':'15분','1h':'1시간','4h':'4시간','1d':'일봉','1w':'주봉'};
 const venues={spot:'Binance · 현물',perp:'Binance · 무기한',upbit:'업비트 · 현물'};
-const opts={ema20:true,ema50:true,levels:true,volume:true,rsi:false,oi:false,funding:false,simulation:false,liquidations:false,aiTrades:false,channel:true};
+const opts={ema20:true,ema50:true,levels:true,volume:true,rsi:false,oi:false,funding:false,simulation:false,liquidations:false,aiTrades:false,channel:true,intraday:true};
 let market='perp',tf='4h',page='chart',d={...SEED},seen={},via={},busy=new Set(),trades=[],force=false,book=[];
 const keys=()=>market+':'+tf, rows=(k=keys())=>d[k], step=k=>steps[k.split(':')[1]],received=k=>seen[k]||SEED.at;
 const closed=(k=keys())=>rows(k).filter(r=>r[0]+step(k)<=Math.min(received(k),Date.now()));
@@ -73,7 +73,7 @@ async function ticker(){
 function connect(){
  const k=keys(),[m,t]=k.split(':'),token=++wsToken;
  if(ws)ws.close();quoteWS=0;
- if(m==='upbit')return;
+ if(m==='upbit'||dayActive())return;
  try{
  const sock=ws=new WebSocket((m==='spot'?'wss://stream.binance.com:443/ws/':'wss://fstream.binance.com/market/ws/')+'btcusdt@kline_'+t);
  sock.onmessage=msg=>{
@@ -123,12 +123,43 @@ function background(){
  }
 }
 function all(){pull(mainKey());background();ticker();Object.keys(resources).forEach(extra)}
+// One combined public stream keeps all intraday cards on the same clock.
+let daySocket,dayWS={};
+function connectDay(){
+ try{
+  const url='wss://fstream.binance.com/market/stream?streams='+dayFrames.map(t=>'btcusdt@kline_'+t).join('/');
+  const sock=daySocket=new WebSocket(url);
+  sock.onmessage=event=>{
+   if(daySocket!==sock)return;
+   const data=JSON.parse(event.data),e=data?.data||data,x=e?.k;
+   if(!x||x.s!=='BTCUSDT'||!dayFrames.includes(x.i)||!Number.isFinite(e.E)||Math.abs(e.E-Date.now())>12000)return;
+   const k='perp:'+x.i,a=d[k],b=[x.t,+x.o,+x.h,+x.l,+x.c,+x.v,+x.V];
+   if(!Intraday.TF[x.i]||!validBar(b)||b[0]%steps[x.i]||b[0]>Date.now()+1000)return;
+   if(!historyAt[k]){if(!busy.has(k)&&Date.now()-(dayWS[k]||0)>8500){dayWS[k]=Date.now();pull(k)}return}
+   if(b[0]<last(a)[0])return;
+   if(last(a)[0]===b[0])a[a.length-1]=b;
+   else if(last(a)[0]+steps[x.i]===b[0]){a.push(b);a.shift();pull(k)}
+   else {if(Date.now()-(dayWS[k]||0)>8500){dayWS[k]=Date.now();pull(k)}return}
+   if(x.x===true)daySources.set(k,b[0]+steps[x.i]);
+   via[k]='WS';dayWS[k]=seen[k]=Date.now();if(k===keys())quoteWS=seen[k];delete failure[k];
+   if(dayVisible()||k===keys())schedule()
+  };
+  sock.onclose=()=>{if(daySocket===sock)setTimeout(()=>{if(daySocket===sock)connectDay()},10000)};
+ }catch{}
+}
+function syncDay(){
+ for(const t of dayFrames){
+  const k='perp:'+t;
+  if(!historyAt[k]||Date.now()-(dayWS[k]||0)>6000||Math.max(historyAt[k]||0,daySources.get(k)||0)<last(rows(k))[0])pull(k);
+ }
+}
 function start(){
- all();connect();liquidation();
+ all();connect();liquidation();syncDay();connectDay();
+ setInterval(()=>{if(!document.hidden&&dayVisible())syncDay()},8500);
  setInterval(()=>{if(!document.hidden&&Date.now()-quoteWS>6000)pull(keys())},8500);
  setInterval(()=>{if(!document.hidden&&market==='upbit')background()},11500);
  setInterval(()=>{if(!document.hidden){extra('oi');extra('mark');ticker()}},20000);
  setInterval(()=>{if(!document.hidden){background();['blocks','fees','pool','oiHist','fund'].forEach(extra)}},60000);
  setInterval(()=>{if(!document.hidden)extra('hash')},300000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){all();syncDay()}});
 }

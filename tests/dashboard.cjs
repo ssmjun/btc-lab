@@ -1,5 +1,5 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
-const root=__dirname+'/../',files=['seed.js','replay.js','engine.js','graphics.js','model.js','insight.js','trend.js','report.js','signals.js','app.js'],src=files.map(f=>fs.readFileSync(root+f,'utf8')).join('\n;');
+const root=__dirname+'/../',files=['seed.js','replay.js','engine.js','graphics.js','model.js','insight.js','trend.js','report.js','signals.js','intraday.js','intraday-report.js','intraday-ui.js','app.js'],src=files.map(f=>fs.readFileSync(root+f,'utf8')).join('\n;');
 const ctx=new Proxy({measureText:()=>({width:77})},{get:(o,k)=>o[k]||(()=>{})});
 const html=fs.readFileSync(root+'index.html','utf8'),el={};
 for(const [,id] of html.matchAll(/ id="([^"]+)"/g))el[id]={value:'',id,style:{},dataset:{},innerHTML:'',addEventListener(){},checkValidity:()=>true,showModal(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},getContext:()=>ctx,clientWidth:900,clientHeight:412};
@@ -13,7 +13,7 @@ for(const m of Object.keys(venues)){
  for(const t of Object.keys(steps)){
   tf=t;$('btTf').value=tf;
   for (const p of Object.keys(pages)){
-   page=p;render();state();
+   page=p;if(p==='intraday'&&!dayActive())continue;render();state();
    if(p==='chart'){
     for(const w of [325,960]){$('plot').clientWidth=w;cursor=[143,166];draw();opts.aiTrades=opts.rsi=opts.oi=opts.funding=opts.simulation=opts.liquidations=true;draw();opts.aiTrades=opts.rsi=opts.oi=opts.funding=opts.simulation=opts.liquidations=false}
    }
@@ -40,5 +40,5 @@ seen[keys()]=now-46000;assert.equal(channelSignal(),null);
 info();
 for(const [k,e] of Object.entries(el))if(/NaN|undefined|Infinity/.test(e.innerHTML))throw Error(k+' bad value');
 assert(book.length===18);assert($('journals').innerHTML.length>200);
-console.log('OK: 18 market-interval pairs, all eight views, both strategies, journal, price chart at two widths, no NaN.');
+console.log('OK: 18 market-interval pairs, all nine views, both strategies, journal, price chart at two widths, no NaN.');
 `,c);

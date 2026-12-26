@@ -54,6 +54,20 @@ function draw(){
  if(opts.ema20)curve(fast,y,orange,1.65);
  if(opts.ema50)curve(slow,y,purple,1.65);
  let extraRead='';
+ if(opts.intraday&&dayActive()){
+  const q=getDay(tf);
+  if(q){
+   const mark=(t,s,exit=false)=>{
+    const i=a.findIndex(b=>b[0]===t);if(i<0)return;
+    const under=(s===1)!==exit;
+    const yy=under?Math.min(y(a[i][3])+13,base-12):Math.max(12,y(a[i][2])-13);
+    pill(exit?'종료':s>0?'롱':'숏',Math.max(0,x(i)-13),yy,'#0b1018',exit?orange:s>0?green:red);
+   };
+   for(const p of q.state.trades){mark(p.entryTime,p.side);mark(p.exitBar,p.side,true)}
+   if(q.position)mark(q.position.entryTime,q.position.side);
+   extraRead+='<span class="amber">단타 '+dayVariant()+' · 모의</span>';
+  }
+ }
  if(opts.channel&&isSignalChart()){
   const q=channelSignal();
   if(q){

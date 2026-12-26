@@ -88,3 +88,101 @@ dialog{border:1px solid #354050;border-radius:16px;background:#161b24;max-width:
 .caution{margin:0 0 var(--gap)}.caution a{color:#ffc977;text-decoration:underline}
 @media(max-width:1250px) and (min-width:991px){nav{gap:15px}nav svg{display:none}nav a{font-size:14px}}
 @media(max-width:790px){.sgBar{padding:13px 14px;flex-wrap:wrap;gap:7px}.sgBar>span:nth-child(2){order:3;width:100%}.sgBar>b{font-size:13px}.sgTitle .seg{width:100%;flex:auto;justify-content:space-between}.sgTitle .seg button{padding:0 6px;font-size:14px}.sgHead strong{font-size:25px}.sgRules{gap:6px}.sgRules .tag{font-size:13px}.sgNow .metrics b,#experiment .metrics b{font-size:18px}}
+
+/* Intraday monitor */
+.dtTitle,.dtHeading,.dtLine,.dtFrameHead,.dtMini,.dtCompact,.dtMeter,.dtStrip button,#shortRead,.dtTop{display:flex;align-items:center}
+.dtTitle,.dtHeading,.dtLine,.dtFrameHead,.dtMini,.dtStrip button,#shortRead{justify-content:space-between}
+.dtTitle,.dtHeading,.dtLine,.dtStrip button,#shortRead{gap:12px;flex-wrap:wrap}
+.dtTitle{margin-top:6px}
+.dtModes,.dtPeriods{flex:none;background:#10151d;padding:4px;border:1px solid var(--border);border-radius:11px}
+.dtModes button,.dtPeriods button{min-height:32px;font-size:14px}
+.dtNotice{color:#c0c9d7;font-size:14px;line-height:1.65;margin:0 0 18px}
+.dtNotice span{display:inline-block;padding:2px 8px;color:#ffc87a;background:#34271c;border-radius:5px;font-weight:620;margin-right:8px}
+#dayCards,.dtChecks{display:grid;gap:var(--gap);grid-template-columns:repeat(3,minmax(0,1fr))}
+#dayCards button{display:block;padding:18px 22px;text-align:left;color:var(--txt)}
+#dayCards .dtSelected{background:linear-gradient(110deg,#221f1d,#141921);border-color:#d89744;box-shadow:inset 0 0 0 1px #ffb05133}
+#dayCards button:hover{border-color:var(--orange)}
+.dtFrameHead strong{font-size:22px;letter-spacing:-.03em}
+.dtFrameHead span{font-size:15px;font-weight:600}
+.dtSub{display:block;color:var(--muted);font-size:14px;margin:4px 0 13px}
+.dtSub:last-child{margin:15px 0 0}
+.dtWait{display:block;color:var(--muted);font-size:14px;min-height:85px}
+.dtMeter{gap:12px;font-size:15px;line-height:1.5}
+.dtMeter+.dtMeter{margin-top:5px}
+.dtMeter strong{font-size:16px;white-space:nowrap;font-weight:660;min-width:38px;text-align:right}
+.dtDots{display:flex;gap:4px;flex:1}
+.dtDots i{flex:1;background:#303844;border-radius:3px;height:6px}
+.dtDots .lit{background:currentColor}
+.dtHeading{margin:26px 0 12px}
+.dtHeading h2{font-size:19px}
+.dtLive{padding:18px 22px}
+.dtLine>div:last-child{text-align:right}
+.dtLine h2,.dtClock strong{font-size:27px;font-weight:680;display:block;line-height:1.45;margin:3px 0}
+.dtLine small,.dtHelp p,.dtExplain,#dtLedger+p{color:var(--muted);font-size:14px}
+.dtLine span{font-size:15px}
+.dtTrack{height:3px;border-radius:10px;background:#252e3a;margin-top:16px}
+.dtTrack i{display:block;height:100%;background:var(--orange);border-radius:inherit}
+.dtPlan .metrics{margin:16px 0 0}
+.dtChecks{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:var(--gap)}
+.dtBox{padding:17px 22px 5px}
+.dtBox .dtMeter{font-size:19px;margin-bottom:12px}
+.dtBox .dtMeter strong{font-size:19px}
+.dtBox .dtDots{max-width:180px;margin-left:auto}
+.dtCheck{display:grid;align-items:center;grid-template-columns:22px 1fr 1fr;gap:10px;border-top:1px solid var(--border);padding:11px 0}
+.dtCheck i{display:grid;place-items:center;width:20px;height:20px;border:1px solid #465064;color:var(--muted);border-radius:50%;font-style:normal;font-size:13px;font-weight:600}
+.dtCheck div:last-child{text-align:right}
+.dtCheck b,.dtCheck small{display:block}
+.dtCheck b{font-weight:560;font-size:15px}
+.dtCheck small{color:#aab6c7;font-size:14px;margin-top:3px}
+.dtCheck:not(.met) div:last-child small{color:#e4bf89}
+.dtLong .met i,.dtLong .met div:last-child small,.dtBrief:has(.green) .met b{color:var(--green);border-color:#278a73}
+.dtShort .met i,.dtShort .met div:last-child small,.dtBrief:has(.red) .met b{color:#ff8993;border-color:#a35465}
+.dtExplain{margin:15px 0;line-height:1.7}
+#intraday details summary{font-size:15px;cursor:pointer}
+#dtPerformance .metrics{margin:16px 0}
+#dtLedger{margin-bottom:14px}
+.dtCross{margin:0 0 14px}
+.dtStrip{padding:14px 18px;margin-bottom:var(--gap)}
+.dtStrip button{width:100%;text-align:left}
+#shortRead{flex:1;gap:10px}
+.dtGo{color:var(--blue);font-size:14px}
+.dtTop{font-weight:620;gap:10px;font-size:15px;white-space:nowrap}
+.dtStrip small{display:block;margin-top:6px;font-size:13px;color:var(--muted)}
+.dtHint{color:#c3ccda;font-size:14px}
+.dtCompact{gap:18px}
+.dtCompact .dtDots{width:70px;flex:none}
+.dtCompact .dtMeter{margin:0;gap:7px}
+.dtCompact .dtMeter strong{font-size:14px;min-width:30px}
+#dayNote{padding-bottom:16px}
+#dayNote .detailsButton{margin:0 16px;width:auto}
+#brief{padding:12px 18px 16px}
+#brief p{margin:0 0 10px}
+#brief small{color:var(--muted);font-size:13px;line-height:1.4}
+.dtBrief .dtMeter strong{font-size:17px}
+.dtBrief{border-top:1px solid var(--border);padding:10px 0}
+.dtMini{gap:6px;font-size:14px;line-height:1.4;margin:5px 0;color:#b6c1d1}
+.dtMini b{text-align:right;font-weight:550;color:#ffd299}
+.dtQuiet{color:var(--muted)}
+@media(min-width:991px) and (max-width:1400px){.head{gap:24px}nav{gap:clamp(12px,1.6vw,20px)}nav a{font-size:14px}nav a svg{display:none}}
+@media(max-width:990px){#dayCards button{padding:15px}.dtBox{padding:14px 14px 5px}.dtCheck{gap:6px;grid-template-columns:19px 1fr 1fr}.dtCheck b,.dtCheck small{font-size:14px}#brief{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}#brief>p,#brief>small{grid-column:1/-1}.dtTitle,.dtHeading{display:flex}.dtTitle .seg,.dtHeading .seg{flex:none}.dtCompact .dtDots{width:41px}.dtStrip button{align-items:flex-start}}
+@media(max-width:740px){
+ .dtChecks{grid-template-columns:1fr}.dtBox .dtDots{max-width:120px}
+ #dayCards{grid-template-columns:1fr;gap:9px}
+ #dayCards button{display:grid;grid-template-columns:minmax(108px,.9fr) minmax(132px,1.1fr);column-gap:12px;row-gap:3px;align-items:center;padding:13px}
+ .dtFrameHead{grid-area:1/1;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+ .dtFrameHead strong{font-size:18px}.dtFrameHead span{font-size:13px}
+ #dayCards .dtMeter{font-size:14px;gap:5px;margin-top:0}
+ #dayCards .dtMeter strong{font-size:14px;min-width:31px}
+ #dayCards .dtMeter:nth-child(3){grid-area:1/2}#dayCards .dtMeter:nth-child(4){grid-area:2/2}
+ .dtSub{grid-area:2/1;margin:0;font-size:13px}.dtSub:last-child{grid-area:3/1/4/-1;font-size:13px;margin:3px 0 0}
+ .dtWait{grid-area:1/2/3/3;font-size:13px;min-height:0}
+ .dtHeading{margin:20px 0 12px}.dtHeading h2{font-size:17px}
+ .dtLive{padding:15px}.dtClock{text-align:left!important;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+ .dtLine h2{font-size:24px}.dtClock strong{font-size:18px}.dtClock small:last-child{flex-basis:100%}
+ .dtTitle .seg button,.dtPeriods button{padding:0 9px;font-size:14px}.dtPeriods{gap:2px}
+ .dtStrip{padding:13px}.dtStrip button{display:grid;grid-template-columns:1fr auto;align-items:center}.dtStrip #shortRead{display:contents}
+ .dtTop{grid-area:1/1}.dtGo{grid-area:1/2}.dtCompact,.dtHint{grid-column:1/-1}
+ .dtCompact .dtMeter{flex:1}.dtCompact .dtDots{flex:1}.dtHint{font-size:14px}
+ #brief{display:block}.dtCheck b{font-size:14px}.dtCheck i{width:17px;height:17px}
+}
+@media(max-width:390px){.dtCheck b,.dtCheck small{font-size:13px}.dtPeriods button{padding:0 6px}.dtTitle .seg button{padding:0 7px}.dtCompact{gap:12px}.dtTop{font-size:14px}.dtGo{font-size:13px}.dtDots{gap:2px}}
