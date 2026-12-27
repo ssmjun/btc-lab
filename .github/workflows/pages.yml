@@ -1,0 +1,62 @@
+name: Deploy BTC Lab demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'index.html'
+      - 'style.css'
+      - '*.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Collect the dashboard and its browser assets
+        run: |
+          mkdir _site
+          cp index.html style.css _site/
+          # Only publish scripts referenced by the dashboard.
+          python3 - <<'PY'
+          import re
+          import shutil
+          from pathlib import Path
+
+          html = Path('index.html').read_text()
+          scripts = re.findall(r'<script\s+src="([\w.-]+\.js)"', html)
+          if not scripts:
+              raise SystemExit("No dashboard scripts found")
+          for script in scripts:
+              shutil.copyfile(script, Path('_site') / script)
+          PY
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
