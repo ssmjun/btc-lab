@@ -2,6 +2,10 @@
 
 마지막에 마감한 봉에서 **롱·숏·관망** 중 어느 관점이 나왔는지, 어떤 근거가 그 판단과 충돌하는지 확인하는 한국어 대시보드입니다. 기본 화면은 바이낸스 BTCUSDT 무기한 선물 4시간봉입니다. 모든 시각은 한국 시간으로 표시합니다.
 
+![BTC Note 대시보드에서 BTCUSDT 무기한 선물 4시간봉 차트와 AI 관점의 근거를 나란히 보여주는 화면](docs/media/btc-lab-dashboard.png)
+
+*2026년 12월 26일 01:33(KST)에 저장한 데이터로 실행한 화면입니다.*
+
 ## 펀딩 반전 롱
 
 [검증 보고서](research/EVENTS.md) · [탐색한 720개 조건](research/screen.csv) · [모의 거래 원장](research/event-trades.csv)
