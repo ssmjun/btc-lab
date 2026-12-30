@@ -33,6 +33,7 @@ jobs:
           cp index.html research.html style.css overview.css _site/
           # Only publish scripts referenced by the dashboard.
           python3 - <<'PY'
+          import hashlib
           import re
           import shutil
           from pathlib import Path
@@ -43,6 +44,16 @@ jobs:
               raise SystemExit("No dashboard scripts found")
           for script in scripts:
               shutil.copyfile(script, Path('_site') / script)
+
+          # A new version of any asset needs a new URL, even during a browser's
+          # cache lifetime. Preserve the original paths for older open pages.
+          output = Path('_site')
+          for page in ('index.html', 'research.html'):
+              markup = (output / page).read_text()
+              for asset in set(scripts) | {'style.css', 'overview.css'}:
+                  version = hashlib.sha256((output / asset).read_bytes()).hexdigest()[:16]
+                  markup = markup.replace(f'"{asset}"', f'"{asset}?v={version}"')
+              (output / page).write_text(markup)
           PY
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
