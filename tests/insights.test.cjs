@@ -42,6 +42,25 @@ test('Momentum flags conflicting or unconfirmed evidence and respects confirmed 
     assert.doesNotMatch(momentum({divergence:{...div,...override}}),/다이버전스/)
 })
 
+test('Long momentum describes confirmed RSI, volume and divergence without a daily-reset VWAP',()=>{
+  for(const minutes of [1440,10080]){
+    const monday=Date.UTC(2026,11,28), step=minutes*60000
+    const prev=bar(1,{time:monday-step,closeTime:monday,rsi:48,vwap:null})
+    const current=bar(0,{time:monday,closeTime:monday+step,vwap:null})
+    const explain=extra=>read([prev,{...current,...extra}],{minutes}).momentum
+    const crossing=explain({rsi:53,relativeVolume:0.5})
+    assert.match(crossing,minutes===1440?/일봉 RSI/:/주봉 RSI/)
+    assert.match(crossing,/50 위로 올라.*거래량/)
+    assert.match(explain({rsi:49}),/50에 가까워/)
+    assert.match(explain({rsi:25}),/RSI만으로 반전/)
+    assert.match(explain({rsi:50}),/50을 벗어나는/)
+    assert.match(explain({rsi:null}),/15개/)
+    const divergence={kind:'bullish',confirmedAt:monday+step,age:0,to:{price:87}}
+    assert.match(explain({divergence}),/87.0 아래.*무효/)
+    assert.doesNotMatch(crossing+explain({rsi:40})+explain({rsi:null}),/VWAP|undefined|NaN|확률/)
+  }
+})
+
 test('Candle takeaways prioritize range breaks and failed attempts over wick ratios',()=>{
   const candle = extra => read([bar(0,extra)],options).candle
   assert.match(candle({priorHigh:100}),/100\.00 이하.*돌파가 무산/)

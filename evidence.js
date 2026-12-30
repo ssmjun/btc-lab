@@ -196,5 +196,5 @@
     return {switches,fixed:switches.length||!first?null:{dir:first.dir,title:title(first.dir)}}
 
   }
-  return Object.freeze({read,preview})
+  return Object.freeze({read,preview,readFlow,readFrame})
 })

@@ -6,14 +6,16 @@
   else root.Indicators = factory()
 })(globalThis, function () {
   'use strict'
-  const DAY = 86400000, WINDOWS = [20, 60, 120, 240]
+  const DAY = 86400000, WINDOWS = [20, 60, 120, 240], FRAMES = [15, 60, 240, 1440, 10080]
+  // The first Monday after the Unix epoch began at 1970-01-05 00:00 UTC.
+  const aligned = (time, width) => (time - (width === 7 * DAY ? 4 * DAY : 0)) % width === 0
   // Keep the terminal rolling state off the public candles and out of JSON exports.
   const projections = new WeakMap()
 
   function validate(b, i, previous, step) {
     const { time, open, high, low, close, volume } = b || {}
     if (!Number.isSafeInteger(time) || time < 0 || !Number.isSafeInteger(time + step) ||
-        time % step || (i && time !== previous.time + step))
+        !aligned(time, step) || (i && time !== previous.time + step))
       throw new RangeError((i + 1) + '번째 봉의 시작 시각 또는 봉 간격을 확인하세요.')
     if (![open, high, low, close, volume].every(Number.isFinite) ||
         low <= 0 || low > Math.min(open, close) || high < Math.max(open, close) || volume < 0)
@@ -95,7 +97,7 @@
 
   function calculate(bars, inputMinutes, minutes, legacy, {type = 'sma', asOf} = {}) {
     if (!Array.isArray(bars)) throw new TypeError('마감된 봉 배열이 필요합니다.')
-    if (![15, 60, 240].includes(minutes)) throw new RangeError('주기는 15, 60, 240분 중에서 선택하세요.')
+    if (!FRAMES.includes(minutes)) throw new RangeError('주기는 15분, 1시간, 4시간, 일봉, 주봉 중에서 선택하세요.')
     if (!['sma', 'ema'].includes(type)) throw new RangeError('이동평균 방식은 sma 또는 ema로 선택하세요.')
     if (asOf !== undefined && (!Number.isSafeInteger(asOf) || asOf < 0))
       throw new RangeError('마감 기준 시각을 확인하세요.')
@@ -115,13 +117,16 @@
 
       // Preserve source interval price-volume even when rendering a larger frame.
       // A session is usable only if we actually observed its UTC midnight.
-      if (b.time % DAY === 0) {
-        sessionStart = true
-        dayPV = dayVolume = 0
+      // A day-reset VWAP has no comparable intraday path on a daily or weekly bar.
+      if (width < DAY) {
+        if (b.time % DAY === 0) {
+          sessionStart = true
+          dayPV = dayVolume = 0
+        }
+        dayPV += (b.high + b.low + b.close) / 3 * b.volume
+        dayVolume += b.volume
       }
-      dayPV += (b.high + b.low + b.close) / 3 * b.volume
-      dayVolume += b.volume
-      if (b.time % width === 0) {
+      if (aligned(b.time, width)) {
         group = { time: b.time, closeTime: b.time + width, open: b.open, high: b.high,
           low: b.low, close: b.close, volume: 0, buy: 0 }
       }
@@ -187,7 +192,7 @@
     if (!last || !live || live.time !== last.closeTime ||
         live.closed === true || live.confirmed === true || live.isClosed === true) return null
     const step = last.closeTime - last.time, minutes = step / 60000
-    if (![15, 60, 240].includes(minutes) ||
+    if (!FRAMES.includes(minutes) ||
         (live.closeTime !== undefined && live.closeTime !== live.time + step)) return null
     type = type ?? last.type ?? 'sma'
     if (type !== 'sma' && type !== 'ema') return null
@@ -211,7 +216,7 @@
     const reset = live.time % DAY === 0
     const total = (reset ? 0 : state.dayVolume) + volume
     const pv = (reset ? 0 : state.dayPV) + (high + low + close) / 3 * volume
-    const vwap = (reset || state.sessionStart) && total > 0 ? pv / total : null
+    const vwap = step < DAY && (reset || state.sessionStart) && total > 0 ? pv / total : null
     return {...fields, rsi, vwap, close}
   }
 

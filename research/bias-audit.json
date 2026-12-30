@@ -1,0 +1,988 @@
+{
+  "begin": 1640995200000,
+  "split": 1767225600000,
+  "end": 1798588800000,
+  "primaryMinutes": 240,
+  "baseline": {
+    "w": [
+      1,
+      2,
+      3
+    ],
+    "cut": 2.5,
+    "flow": true
+  },
+  "selection": {
+    "id": 8,
+    "w": [
+      1,
+      1,
+      1
+    ],
+    "cut": 2,
+    "flow": true,
+    "trainMean": -2.99051,
+    "minN": 754
+  },
+  "pass": false,
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "barsSha256": "1b710510ef020af3fe779db56eb0ad8c802966781e760adb9b771126cb78010e",
+      "oiSha256": "50b87ceae93fe43962d69f70581798a6c5fdff6c336a301510aa5c969e3efef5",
+      "checks": 1805,
+      "covered": [
+        139977,
+        34848
+      ],
+      "counts": [
+        140256,
+        34848
+      ],
+      "old": {
+        "train": {
+          "up": {
+            "n": 2907,
+            "hits": 1366,
+            "rate": 46.99002,
+            "reference": 50.92627,
+            "excess": -3.93625
+          },
+          "down": {
+            "n": 2806,
+            "hits": 1234,
+            "rate": 43.97719,
+            "reference": 49.05234,
+            "excess": -5.07515
+          }
+        },
+        "test": {
+          "up": {
+            "n": 674,
+            "hits": 331,
+            "rate": 49.10979,
+            "reference": 49.6153,
+            "excess": -0.5055,
+            "ci": [
+              -3.52388,
+              2.41005
+            ]
+          },
+          "down": {
+            "n": 737,
+            "hits": 356,
+            "rate": 48.30393,
+            "reference": 50.37609,
+            "excess": -2.07216,
+            "ci": [
+              -5.10515,
+              0.9037
+            ]
+          }
+        },
+        "horizons": {
+          "15": {
+            "up": {
+              "n": 674,
+              "hits": 339,
+              "rate": 50.29674,
+              "reference": 49.51359,
+              "excess": 0.78315
+            },
+            "down": {
+              "n": 738,
+              "hits": 341,
+              "rate": 46.20596,
+              "reference": 50.40606,
+              "excess": -4.2001
+            }
+          },
+          "60": {
+            "up": {
+              "n": 674,
+              "hits": 330,
+              "rate": 48.96142,
+              "reference": 49.71014,
+              "excess": -0.74871
+            },
+            "down": {
+              "n": 738,
+              "hits": 345,
+              "rate": 46.74797,
+              "reference": 50.25829,
+              "excess": -3.51033
+            }
+          },
+          "1440": {
+            "up": {
+              "n": 674,
+              "hits": 321,
+              "rate": 47.62611,
+              "reference": 49.30939,
+              "excess": -1.68328
+            },
+            "down": {
+              "n": 733,
+              "hits": 354,
+              "rate": 48.29468,
+              "reference": 50.69061,
+              "excess": -2.39593
+            }
+          }
+        },
+        "repeated": {
+          "up": {
+            "n": 6957,
+            "hits": 3241,
+            "rate": 46.58617,
+            "reference": 49.6153,
+            "excess": -3.02912
+          },
+          "down": {
+            "n": 7616,
+            "hits": 3665,
+            "rate": 48.12237,
+            "reference": 50.37609,
+            "excess": -2.25372
+          }
+        },
+        "withoutOI": {
+          "up": {
+            "n": 574,
+            "hits": 270,
+            "rate": 47.03833,
+            "reference": 49.6153,
+            "excess": -2.57697
+          },
+          "down": {
+            "n": 591,
+            "hits": 283,
+            "rate": 47.88494,
+            "reference": 50.37609,
+            "excess": -2.49115
+          }
+        }
+      },
+      "candidate": {
+        "train": {
+          "up": {
+            "n": 3241,
+            "hits": 1557,
+            "rate": 48.04073,
+            "reference": 50.92627,
+            "excess": -2.88554
+          },
+          "down": {
+            "n": 3141,
+            "hits": 1438,
+            "rate": 45.7816,
+            "reference": 49.05234,
+            "excess": -3.27074
+          }
+        },
+        "test": {
+          "up": {
+            "n": 776,
+            "hits": 371,
+            "rate": 47.80928,
+            "reference": 49.6153,
+            "excess": -1.80602,
+            "ci": [
+              -4.8944,
+              1.19382
+            ]
+          },
+          "down": {
+            "n": 803,
+            "hits": 384,
+            "rate": 47.82067,
+            "reference": 50.37609,
+            "excess": -2.55542,
+            "ci": [
+              -5.26741,
+              -0.00731
+            ]
+          }
+        },
+        "horizons": {
+          "15": {
+            "up": {
+              "n": 776,
+              "hits": 387,
+              "rate": 49.87113,
+              "reference": 49.51359,
+              "excess": 0.35755
+            },
+            "down": {
+              "n": 804,
+              "hits": 395,
+              "rate": 49.12935,
+              "reference": 50.40606,
+              "excess": -1.27671
+            }
+          },
+          "60": {
+            "up": {
+              "n": 776,
+              "hits": 373,
+              "rate": 48.06701,
+              "reference": 49.71014,
+              "excess": -1.64313
+            },
+            "down": {
+              "n": 804,
+              "hits": 389,
+              "rate": 48.38308,
+              "reference": 50.25829,
+              "excess": -1.87521
+            }
+          },
+          "1440": {
+            "up": {
+              "n": 776,
+              "hits": 387,
+              "rate": 49.87113,
+              "reference": 49.30939,
+              "excess": 0.56174
+            },
+            "down": {
+              "n": 800,
+              "hits": 397,
+              "rate": 49.625,
+              "reference": 50.69061,
+              "excess": -1.06561
+            }
+          }
+        },
+        "repeated": {
+          "up": {
+            "n": 9078,
+            "hits": 4242,
+            "rate": 46.72835,
+            "reference": 49.6153,
+            "excess": -2.88694
+          },
+          "down": {
+            "n": 9676,
+            "hits": 4636,
+            "rate": 47.91236,
+            "reference": 50.37609,
+            "excess": -2.46373
+          }
+        },
+        "withoutOI": {
+          "up": {
+            "n": 705,
+            "hits": 338,
+            "rate": 47.94326,
+            "reference": 49.6153,
+            "excess": -1.67203
+          },
+          "down": {
+            "n": 730,
+            "hits": 353,
+            "rate": 48.35616,
+            "reference": 50.37609,
+            "excess": -2.01993
+          }
+        }
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "barsSha256": "7a1fc8832279ecc8568733a068ad7d338be0e2d827734f5a45ef2a92003cadcb",
+      "oiSha256": "9278c90ae4deb41e3d88f2d5e7fef1d6d03e1fc5fb3f525806caf2aed62fb2c9",
+      "checks": 1805,
+      "covered": [
+        140138,
+        34848
+      ],
+      "counts": [
+        140256,
+        34848
+      ],
+      "old": {
+        "train": {
+          "up": {
+            "n": 2908,
+            "hits": 1366,
+            "rate": 46.97387,
+            "reference": 50.76298,
+            "excess": -3.78911
+          },
+          "down": {
+            "n": 2781,
+            "hits": 1245,
+            "rate": 44.76807,
+            "reference": 49.20565,
+            "excess": -4.43758
+          }
+        },
+        "test": {
+          "up": {
+            "n": 710,
+            "hits": 328,
+            "rate": 46.19718,
+            "reference": 50.30145,
+            "excess": -4.10426,
+            "ci": [
+              -7.28811,
+              -1.0673
+            ]
+          },
+          "down": {
+            "n": 712,
+            "hits": 316,
+            "rate": 44.38202,
+            "reference": 49.66123,
+            "excess": -5.27921,
+            "ci": [
+              -9.05637,
+              -1.75913
+            ]
+          }
+        },
+        "horizons": {
+          "15": {
+            "up": {
+              "n": 710,
+              "hits": 315,
+              "rate": 44.3662,
+              "reference": 49.68003,
+              "excess": -5.31383
+            },
+            "down": {
+              "n": 713,
+              "hits": 324,
+              "rate": 45.4418,
+              "reference": 50.22527,
+              "excess": -4.78348
+            }
+          },
+          "60": {
+            "up": {
+              "n": 710,
+              "hits": 318,
+              "rate": 44.78873,
+              "reference": 49.89094,
+              "excess": -5.10221
+            },
+            "down": {
+              "n": 713,
+              "hits": 328,
+              "rate": 46.00281,
+              "reference": 50.05453,
+              "excess": -4.05172
+            }
+          },
+          "1440": {
+            "up": {
+              "n": 708,
+              "hits": 311,
+              "rate": 43.92655,
+              "reference": 49.62017,
+              "excess": -5.69361
+            },
+            "down": {
+              "n": 710,
+              "hits": 330,
+              "rate": 46.47887,
+              "reference": 50.37408,
+              "excess": -3.89521
+            }
+          }
+        },
+        "repeated": {
+          "up": {
+            "n": 6826,
+            "hits": 3156,
+            "rate": 46.23498,
+            "reference": 50.30145,
+            "excess": -4.06646
+          },
+          "down": {
+            "n": 7263,
+            "hits": 3188,
+            "rate": 43.89371,
+            "reference": 49.66123,
+            "excess": -5.76752
+          }
+        },
+        "withoutOI": {
+          "up": {
+            "n": 559,
+            "hits": 264,
+            "rate": 47.22719,
+            "reference": 50.30145,
+            "excess": -3.07426
+          },
+          "down": {
+            "n": 593,
+            "hits": 279,
+            "rate": 47.0489,
+            "reference": 49.66123,
+            "excess": -2.61233
+          }
+        }
+      },
+      "candidate": {
+        "train": {
+          "up": {
+            "n": 3229,
+            "hits": 1546,
+            "rate": 47.8786,
+            "reference": 50.76298,
+            "excess": -2.88438
+          },
+          "down": {
+            "n": 3165,
+            "hits": 1473,
+            "rate": 46.54028,
+            "reference": 49.20565,
+            "excess": -2.66536
+          }
+        },
+        "test": {
+          "up": {
+            "n": 775,
+            "hits": 379,
+            "rate": 48.90323,
+            "reference": 50.30145,
+            "excess": -1.39822,
+            "ci": [
+              -3.95981,
+              1.10574
+            ]
+          },
+          "down": {
+            "n": 793,
+            "hits": 368,
+            "rate": 46.40605,
+            "reference": 49.66123,
+            "excess": -3.25518,
+            "ci": [
+              -6.73619,
+              0.10401
+            ]
+          }
+        },
+        "horizons": {
+          "15": {
+            "up": {
+              "n": 775,
+              "hits": 331,
+              "rate": 42.70968,
+              "reference": 49.68003,
+              "excess": -6.97035
+            },
+            "down": {
+              "n": 794,
+              "hits": 363,
+              "rate": 45.71788,
+              "reference": 50.22527,
+              "excess": -4.50739
+            }
+          },
+          "60": {
+            "up": {
+              "n": 775,
+              "hits": 354,
+              "rate": 45.67742,
+              "reference": 49.89094,
+              "excess": -4.21352
+            },
+            "down": {
+              "n": 794,
+              "hits": 359,
+              "rate": 45.21411,
+              "reference": 50.05453,
+              "excess": -4.84042
+            }
+          },
+          "1440": {
+            "up": {
+              "n": 774,
+              "hits": 359,
+              "rate": 46.38243,
+              "reference": 49.62017,
+              "excess": -3.23774
+            },
+            "down": {
+              "n": 791,
+              "hits": 389,
+              "rate": 49.17826,
+              "reference": 50.37408,
+              "excess": -1.19582
+            }
+          }
+        },
+        "repeated": {
+          "up": {
+            "n": 8929,
+            "hits": 4200,
+            "rate": 47.03774,
+            "reference": 50.30145,
+            "excess": -3.2637
+          },
+          "down": {
+            "n": 9321,
+            "hits": 4212,
+            "rate": 45.18828,
+            "reference": 49.66123,
+            "excess": -4.47295
+          }
+        },
+        "withoutOI": {
+          "up": {
+            "n": 705,
+            "hits": 329,
+            "rate": 46.66667,
+            "reference": 50.30145,
+            "excess": -3.63478
+          },
+          "down": {
+            "n": 723,
+            "hits": 341,
+            "rate": 47.16459,
+            "reference": 49.66123,
+            "excess": -2.49664
+          }
+        }
+      }
+    }
+  ],
+  "ranking": [
+    {
+      "id": 8,
+      "w": [
+        1,
+        1,
+        1
+      ],
+      "cut": 2,
+      "flow": true,
+      "trainMean": -2.99051,
+      "minN": 754
+    },
+    {
+      "id": 14,
+      "w": [
+        3,
+        2,
+        1
+      ],
+      "cut": 2,
+      "flow": true,
+      "trainMean": -3.02227,
+      "minN": 790
+    },
+    {
+      "id": 32,
+      "w": [
+        1,
+        3,
+        5
+      ],
+      "cut": 2,
+      "flow": true,
+      "trainMean": -3.16585,
+      "minN": 650
+    },
+    {
+      "id": 20,
+      "w": [
+        1,
+        2,
+        1
+      ],
+      "cut": 2,
+      "flow": true,
+      "trainMean": -3.17127,
+      "minN": 740
+    },
+    {
+      "id": 2,
+      "w": [
+        1,
+        2,
+        3
+      ],
+      "cut": 2,
+      "flow": true,
+      "trainMean": -3.36149,
+      "minN": 670
+    },
+    {
+      "id": 26,
+      "w": [
+        1,
+        1,
+        2
+      ],
+      "cut": 2,
+      "flow": true,
+      "trainMean": -3.44934,
+      "minN": 698
+    },
+    {
+      "id": 6,
+      "w": [
+        1,
+        1,
+        1
+      ],
+      "cut": 2.5,
+      "flow": true,
+      "trainMean": -3.47821,
+      "minN": 713
+    },
+    {
+      "id": 27,
+      "w": [
+        1,
+        1,
+        2
+      ],
+      "cut": 2,
+      "flow": false,
+      "trainMean": -3.71283,
+      "minN": 492
+    },
+    {
+      "id": 9,
+      "w": [
+        1,
+        1,
+        1
+      ],
+      "cut": 2,
+      "flow": false,
+      "trainMean": -3.7317,
+      "minN": 585
+    },
+    {
+      "id": 12,
+      "w": [
+        3,
+        2,
+        1
+      ],
+      "cut": 2.5,
+      "flow": true,
+      "trainMean": -3.76176,
+      "minN": 781
+    },
+    {
+      "id": 33,
+      "w": [
+        1,
+        3,
+        5
+      ],
+      "cut": 2,
+      "flow": false,
+      "trainMean": -3.79424,
+      "minN": 409
+    },
+    {
+      "id": 15,
+      "w": [
+        3,
+        2,
+        1
+      ],
+      "cut": 2,
+      "flow": false,
+      "trainMean": -3.83277,
+      "minN": 696
+    },
+    {
+      "id": 18,
+      "w": [
+        1,
+        2,
+        1
+      ],
+      "cut": 2.5,
+      "flow": true,
+      "trainMean": -3.94536,
+      "minN": 725
+    },
+    {
+      "id": 16,
+      "w": [
+        3,
+        2,
+        1
+      ],
+      "cut": 3,
+      "flow": true,
+      "trainMean": -3.9587,
+      "minN": 747
+    },
+    {
+      "id": 3,
+      "w": [
+        1,
+        2,
+        3
+      ],
+      "cut": 2,
+      "flow": false,
+      "trainMean": -3.99674,
+      "minN": 454
+    },
+    {
+      "id": 24,
+      "w": [
+        1,
+        1,
+        2
+      ],
+      "cut": 2.5,
+      "flow": true,
+      "trainMean": -4.19332,
+      "minN": 682
+    },
+    {
+      "id": 19,
+      "w": [
+        1,
+        2,
+        1
+      ],
+      "cut": 2.5,
+      "flow": false,
+      "trainMean": -4.20823,
+      "minN": 542
+    },
+    {
+      "id": 21,
+      "w": [
+        1,
+        2,
+        1
+      ],
+      "cut": 2,
+      "flow": false,
+      "trainMean": -4.25451,
+      "minN": 580
+    },
+    {
+      "id": 0,
+      "w": [
+        1,
+        2,
+        3
+      ],
+      "cut": 2.5,
+      "flow": true,
+      "trainMean": -4.34775,
+      "minN": 658
+    },
+    {
+      "id": 22,
+      "w": [
+        1,
+        2,
+        1
+      ],
+      "cut": 3,
+      "flow": true,
+      "trainMean": -4.41939,
+      "minN": 666
+    },
+    {
+      "id": 7,
+      "w": [
+        1,
+        1,
+        1
+      ],
+      "cut": 2.5,
+      "flow": false,
+      "trainMean": -4.51312,
+      "minN": 539
+    },
+    {
+      "id": 30,
+      "w": [
+        1,
+        3,
+        5
+      ],
+      "cut": 2.5,
+      "flow": true,
+      "trainMean": -4.64201,
+      "minN": 613
+    },
+    {
+      "id": 10,
+      "w": [
+        1,
+        1,
+        1
+      ],
+      "cut": 3,
+      "flow": true,
+      "trainMean": -4.67738,
+      "minN": 663
+    },
+    {
+      "id": 1,
+      "w": [
+        1,
+        2,
+        3
+      ],
+      "cut": 2.5,
+      "flow": false,
+      "trainMean": -4.7043,
+      "minN": 423
+    },
+    {
+      "id": 13,
+      "w": [
+        3,
+        2,
+        1
+      ],
+      "cut": 2.5,
+      "flow": false,
+      "trainMean": -4.71794,
+      "minN": 651
+    },
+    {
+      "id": 31,
+      "w": [
+        1,
+        3,
+        5
+      ],
+      "cut": 2.5,
+      "flow": false,
+      "trainMean": -4.72099,
+      "minN": 364
+    },
+    {
+      "id": 28,
+      "w": [
+        1,
+        1,
+        2
+      ],
+      "cut": 3,
+      "flow": true,
+      "trainMean": -4.75262,
+      "minN": 603
+    },
+    {
+      "id": 35,
+      "w": [
+        1,
+        3,
+        5
+      ],
+      "cut": 3,
+      "flow": false,
+      "trainMean": -4.7912,
+      "minN": 298
+    },
+    {
+      "id": 17,
+      "w": [
+        3,
+        2,
+        1
+      ],
+      "cut": 3,
+      "flow": false,
+      "trainMean": -4.93837,
+      "minN": 565
+    },
+    {
+      "id": 29,
+      "w": [
+        1,
+        1,
+        2
+      ],
+      "cut": 3,
+      "flow": false,
+      "trainMean": -4.96934,
+      "minN": 371
+    },
+    {
+      "id": 4,
+      "w": [
+        1,
+        2,
+        3
+      ],
+      "cut": 3,
+      "flow": true,
+      "trainMean": -5.04993,
+      "minN": 583
+    },
+    {
+      "id": 34,
+      "w": [
+        1,
+        3,
+        5
+      ],
+      "cut": 3,
+      "flow": true,
+      "trainMean": -5.07916,
+      "minN": 559
+    },
+    {
+      "id": 23,
+      "w": [
+        1,
+        2,
+        1
+      ],
+      "cut": 3,
+      "flow": false,
+      "trainMean": -5.09547,
+      "minN": 456
+    },
+    {
+      "id": 25,
+      "w": [
+        1,
+        1,
+        2
+      ],
+      "cut": 2.5,
+      "flow": false,
+      "trainMean": -5.22437,
+      "minN": 453
+    },
+    {
+      "id": 5,
+      "w": [
+        1,
+        2,
+        3
+      ],
+      "cut": 3,
+      "flow": false,
+      "trainMean": -5.32884,
+      "minN": 345
+    },
+    {
+      "id": 11,
+      "w": [
+        1,
+        1,
+        1
+      ],
+      "cut": 3,
+      "flow": false,
+      "trainMean": -5.47361,
+      "minN": 446
+    }
+  ]
+}

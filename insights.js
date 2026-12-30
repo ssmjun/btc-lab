@@ -66,7 +66,24 @@
     return {moving,byPeriod,spread}
   }
 
-  function momentum(b, fmt) {
+  function longMomentum(b, prev, minutes) {
+    const frame = minutes === 1440 ? '일봉' : '주봉'
+    if (!percent(b.rsi)) return frame+' 마감 가격이 15개 쌓이면 RSI 14를 비교합니다.'
+    const d = Math.sign(b.rsi-50)
+    if (!d) return frame+' RSI가 50입니다. 다음 마감 때 50을 벗어나는 방향과 종가의 방향을 함께 보세요.'
+    const prior = prev?.closeTime === b.time && percent(prev?.rsi) ? prev.rsi : null
+    const crossed = prior !== null && (prior-50)*d <= 0
+    const fading = prior !== null && (b.rsi-prior)*d < 0
+    const lead = frame+' RSI가 50 '+side(d)+(crossed ? (d>0?'로 올라섰습니다. ':'로 내려갔습니다. ') :
+      fading ? '에 있지만 직전 봉보다 50에 가까워졌습니다. ' : '에 있습니다. ')
+    if (b.rsi>=70 || b.rsi<=30) return lead+'RSI만으로 반전을 단정하기 어렵습니다. 다음 종가가 이번 봉의 '+
+      (d>0?'저점을 밑도는지':'고점을 넘는지')+' 보세요.'
+    if (fading) return lead+'다음 마감 때도 '+(d>0?'50 위를 지키는지':'50 아래에 머무는지')+' 확인하세요.'
+    if (num(b.relativeVolume) && b.relativeVolume < 0.995)
+      return lead+'거래량이 직전 20봉 평균에 못 미칩니다. 다음 마감 때 거래량도 늘어나는지 보세요.'
+    return lead+'다음 종가가 이번 봉의 '+(d>0?'고점을 넘는지':'저점을 밑도는지')+' 확인하세요.'
+  }
+  function momentum(b, fmt, minutes, prev) {
     const div = b.divergence
     if (div && ['bullish','bearish'].includes(div.kind) && price(div.to?.price) &&
         div.confirmedAt <= b.closeTime && div.age >= 0 && div.age <= 10) {
@@ -74,6 +91,7 @@
       return (bull ? '저점에서 하락 압력이 둔화됐습니다. ' : '고점에서 상승 탄력이 둔화됐습니다. ') +
         fmt(div.to.price) + (bull?' 아래':' 위') + '로 마감하면 이 다이버전스는 무효입니다.'
     }
+    if (minutes === 1440 || minutes === 10080) return longMomentum(b,prev,minutes)
     if (!price(b.vwap) || !percent(b.rsi)) return 'VWAP과 RSI가 모두 계산되기 전에는 방향 확인을 보류합니다.'
     const d = Math.sign(b.close-b.vwap), r = Math.sign(b.rsi-50)
     if (!d || !r) return '가격이 VWAP에서 멀어지는 방향과 RSI가 50을 벗어나는 방향이 같은지 보세요.'
@@ -177,7 +195,7 @@
     const d = digits === 2 ? 2 : 1
     const fmt = v => v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})
     return {...averages(b,prev,mode,fmt),
-      momentum:momentum(b,fmt),candle:candle(b,fmt),
+      momentum:momentum(b,fmt,minutes,prev),candle:candle(b,fmt),
       ...positioning(samples,b,minutes,flow || {},change1h)}
   }
   return Object.freeze({read})

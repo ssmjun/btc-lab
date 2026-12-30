@@ -12,6 +12,7 @@ const IndicatorChart = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
   const numeric = Number.isFinite
   const stamp = t => new Date(t + korea).toISOString().slice(5, 16).replace('-', '/').replace('T', ' ')
+  const fullStamp = t => new Date(t + korea).getUTCFullYear() + '/' + stamp(t)
   const quantity = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2})
   const compactVolume = new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 2})
   let settings, hover, hitTest, pending
@@ -25,11 +26,12 @@ const IndicatorChart = (() => {
   function viewport() {
     const {bars, minutes, span} = settings
     const min = Math.min(8, bars.length), max = bars.length
-    const width = clamp(zoomSpan ?? span, min, max)
+    const widest = Math.min(max, settings.maxSpan ?? max)
+    const width = clamp(zoomSpan ?? span, min, widest)
     const latest = max - width
     const origin = bars[0].time, step = minutes * 60000
     const first = pinned === null ? latest : clamp((pinned - origin) / step, 0, latest)
-    return {min, max, width, latest, first, origin, step}
+    return {min, max, widest, width, latest, first, origin, step}
   }
 
   // 'anchor' is a position within the plot. Shifting the left edge by the
@@ -37,7 +39,7 @@ const IndicatorChart = (() => {
   function navigate(factor, anchor, delta = 0) {
     if (!layout || !settings?.bars.length) return
     const v = viewport()
-    const width = clamp(v.width * factor, v.min, v.max)
+    const width = clamp(v.width * factor, v.min, v.widest)
     const first = clamp(v.first + (v.width - width) * (anchor ?? (pinned === null ? 1 : 0.5)) + delta,
       0, v.max - width)
     if (factor !== 1) zoomSpan = width
@@ -59,7 +61,8 @@ const IndicatorChart = (() => {
       // The analysis clock advances independently from a pinned chart, even
       // when a longer chart period hasn't closed a new candle yet.
       asOf: settings.asOf, span: Math.round(v.width), from, to, atLatest: pinned === null,
-      canZoomIn: v.width > v.min, canZoomOut: v.width < v.max,
+      leftTime: v.origin + v.first * v.step, width: v.width,
+      canZoomIn: v.width > v.min, canZoomOut: v.width < v.widest,
       canPanLeft: v.first > 0, canPanRight: pinned !== null
     }
     if (lastViewport && Object.keys(info).every(key => lastViewport[key] === info[key])) return
@@ -114,7 +117,7 @@ const IndicatorChart = (() => {
 
   function tooltip(bar, price, rightHalf, inProgress, divergence, indicators, projected) {
     const rows = [
-      stamp(bar.closeTime) + (inProgress ? ' KST 마감 예정 · 진행 중' : ' KST 마감'),
+      fullStamp(bar.closeTime) + (inProgress ? ' KST 마감 예정 · 진행 중' : ' KST 마감'),
       '시 ' + price(bar.open) + '   고 ' + price(bar.high),
       '저 ' + price(bar.low) + (inProgress ? '   현재 ' : '   종 ') + price(bar.close),
       '거래량 ' + quantity.format(bar.volume) +
@@ -133,7 +136,7 @@ const IndicatorChart = (() => {
         if (numeric(bar[key])) rows.push(key.toUpperCase() + '   ' + price(bar[key]))
       }
       if (divergence) {
-        rows.push(divergence.label + ' · ' + stamp(divergence.confirmedAt) + ' 확정')
+        rows.push(divergence.label + ' · ' + fullStamp(divergence.confirmedAt) + ' 확정')
         rows.push('RSI  ' + divergence.from.rsi.toFixed(1) + ' → ' + divergence.to.rsi.toFixed(1))
       }
     }
@@ -232,7 +235,7 @@ const IndicatorChart = (() => {
     notifyViewport(v, confirmed[0].closeTime, end.closeTime)
     // A quote from a previous frame or a missing interval must never
     // replace a confirmed candle, or join the indicator calculations.
-    const current = stop === bars.length && bars.length + 0.5 <= v.first + v.width + gutter &&
+    const current = pinned === null && stop === bars.length && bars.length + 0.5 <= v.first + v.width + gutter &&
       live && live.time === end.closeTime && live.closeTime === live.time + step &&
       [live.open, live.high, live.low, live.close, live.volume].every(numeric) &&
       live.volume >= 0 && live.low > 0 && live.low <= Math.min(live.open, live.close) &&
@@ -308,9 +311,10 @@ const IndicatorChart = (() => {
       const at = x(i)
       if (at - priorTick < 52) continue
       const newDay = Math.floor((t + korea) / day) !== Math.floor((t + korea - step) / day)
-      const str = tick >= day || newDay ? stamp(t).slice(0, 5) : stamp(t).slice(6)
+      const str = tick >= 28 * day ? fullStamp(t).slice(0, 7) :
+        tick >= day || newDay ? stamp(t).slice(0, 5) : stamp(t).slice(6)
       line(at, top, at, floor, '#202933')
-      label(str, clamp(at, left + 17, right), floor + 15, '#99a9bc')
+      label(str, clamp(at, left + 22, right), floor + 15, '#99a9bc')
       priorTick = at
     }
     // Use round price ticks and leave a clear margin next to marker labels.
@@ -457,7 +461,7 @@ const IndicatorChart = (() => {
     const before = gesture()
     pointers.set(event.pointerId, p)
     const after = gesture(), factor = before.distance / after.distance
-    const v = viewport(), width = clamp(v.width * factor, v.min, v.max)
+    const v = viewport(), width = clamp(v.width * factor, v.min, v.widest)
     const stride = (layout.right - layout.left) / (width + gutter)
     navigate(factor, position(before.x), (before.x - after.x) / stride)
   })
@@ -481,7 +485,7 @@ const IndicatorChart = (() => {
     if (index != null && index < settings.bars.length && settings.jump) settings.jump(index)
   })
   canvas.addEventListener('dblclick', () => {
-    if (!moved && !settings?.jump) reset()
+    if (!moved && !settings?.jump) (settings?.onReset || reset)()
   })
   canvas.addEventListener('wheel', event => {
     if (!layout || pointers.size) return
@@ -507,8 +511,8 @@ const IndicatorChart = (() => {
       case 'ArrowLeft': pan(-1); break
       case 'ArrowRight': pan(1); break
       case 'Home': navigate(1, 0, -settings.bars.length); break
-      case 'End': latest(); break
-      case '0': reset(); break
+      case 'End': (settings?.onLatest || latest)(); break
+      case '0': (settings?.onReset || reset)(); break
       default: return
     }
     event.preventDefault()
@@ -518,9 +522,16 @@ const IndicatorChart = (() => {
   return {show(options) {
     if (settings?.key !== options.key || settings?.minutes !== options.minutes ||
         settings?.span !== options.span) {
-      if (settings?.span !== options.span) zoomSpan = null
+      if (settings?.span !== options.span || settings?.minutes !== options.minutes) zoomSpan = null
       hover = lastViewport = pinned = null
       if (pointers.size) { pointers.clear(); moved = true }
+    }
+    // A one-shot seek keeps the same fractional left edge when a page is
+    // inserted, even if a drag reached the end of the previous page.
+    if (options.seek) {
+      pinned = options.seek.time
+      zoomSpan = options.seek.width
+      hover = lastViewport = null
     }
     if (pinned === null && settings?.bars.at(-1)?.closeTime !== options.bars.at(-1)?.closeTime) hover = null
     settings = options

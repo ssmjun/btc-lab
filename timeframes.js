@@ -5,7 +5,7 @@
   else root.Timeframes=make()
 })(globalThis, function(){
   'use strict'
-  const periods=[15,60,240], step=m=>m*60000
+  const periods=[15,60,240], longNames={1440:'일봉',10080:'주봉'}, step=m=>m*60000
   const good=x=>Number.isFinite(x)&&x>0
   const describe=d=>d>0?'상승':d<0?'하락':'중립'
   const side=d=>d>0?'위':'아래'
@@ -15,7 +15,8 @@
   // SMA20: p = (sum of the retained 19 closes + p) / 20
   // EMA20: p = (1-alpha) * lastEMA20 + alpha * p
   function frame(bars,m,at,type){
-    const width=step(m), end=at-at%width
+    const width=step(m), offset=m===10080?4*step(1440):0
+    const end=Math.floor((at-offset)/width)*width+offset
     if(!Array.isArray(bars))return null
     const sample=bars.filter(b=>b&&b.closeTime<=end).slice(-20)
     if(sample.length!==20 || sample.some((b,i)=>
@@ -28,10 +29,15 @@
       dir:direction(last.close,last.ma20),slope:direction(last.ma20,prev.ma20)}
   }
   function read(view,{anchor=view?.[15]?.at(-1)?.closeTime,digits=1,type='sma'}={}){
-    const wait={ready:false,title:'종합 판단 보류',why:'세 시간봉의 마감 자료가 모이면 관점을 계산합니다.',levels:[]}
+    const wait={ready:false,title:'종합 판단 보류',why:'세 시간봉의 마감 자료가 모이면 관점을 계산합니다.',
+      rows:[],levels:[],longRows:[],longLevels:[],allRows:[],allLevels:[]}
     if(!Number.isSafeInteger(anchor)||anchor<=0||anchor%step(15)||![1,2].includes(digits)||!['sma','ema'].includes(type))return wait
     const rows=periods.map(m=>frame(view?.[m],m,anchor,type))
     if(rows.some(x=>!x))return wait
+    // The three original rows are the only inputs to Evidence and its replay.
+    // Long frames each get their own confirmed close, pivot, and alert levels.
+    const longRows=[1440,10080].map(m=>frame(view?.[m],m,anchor,type)).filter(Boolean)
+    const allRows=rows.concat(longRows)
     const [short,hour,major]=rows
     const s=short.dir,h=hour.dir,b=major.dir, core=h===b?h:0
     const same=major.next===hour.next
@@ -44,7 +50,7 @@
                        (touch?Math.floor(tick):Math.ceil(tick)-1)/scale
       return {m:row.minutes,when:row.next,op:d>0?'gte':'lte',value,title,both}
     }
-    for(const r of rows){
+    for(const r of allRows){
       if(r.dir)r.exitValue=level(r,-r.dir,'',r.pivot,true).value
     }
     const title=core?describe(core)+' 우세':'관망'
@@ -79,7 +85,13 @@
         '4시간봉이 20선에 있어 1시간봉만으로는 우세가 정해지지 않습니다.'
       compare+=' 다음 4시간봉 마감 때는 그때의 1시간봉도 함께 봅니다.'
     }
-    return {ready:true,anchor,type,core,title,timing,why,compare,rows,levels,same}
+    const longLevels=longRows.flatMap(r=>{
+      const name=longNames[r.minutes]+' 20선 '
+      if(r.dir)return [level(r,-r.dir,name+strength(r.dir)+' 해제',r.pivot,true)]
+      return [level(r,1,name+'상회'),level(r,-1,name+'하회')]
+    })
+    return {ready:true,anchor,type,core,title,timing,why,compare,rows,levels,same,
+      longRows,longLevels,allRows,allLevels:levels.concat(longLevels)}
   }
   // A live what-if uses a single close for the frames actually ending at
   // the next quarter hour. All other frames retain their confirmed side.

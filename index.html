@@ -26,27 +26,27 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
  <div class="warn" id="notice" hidden></div>
  <div class="topbar"><div id="markets" role="group" aria-label="종목 선택"></div><div class="panel timing"><span id="tickerLabel"></span><b id="timer">—</b><button class="outline" id="alarm">가격 알림</button></div></div>
  <div class="warn" role="status" id="alertInfo" hidden></div>
- <section class="panel" id="synthesis" aria-label="세 시간봉 종합 관점">
+ <section class="panel" id="synthesis" aria-label="시간대별 마감 요약">
   <div id="decision">
-   <div class="row"><h2 id="scope">종합 관점</h2><span id="basisTime"></span><button id="method" class="end" title="종합 관점 계산 기준" aria-label="종합 관점 계산 기준">판단 기준</button></div>
+   <div class="row"><h2 id="scope">종합 관점</h2><span id="basisTime"></span><button id="method" class="end" title="과거 방향 점수 검증 결과" aria-label="과거 방향 점수 검증 결과">검증 결과</button></div>
    <div class="row verdict"><strong id="stance">마감 확인 중</strong><span id="tempo"></span></div>
-   <p id="reason"></p><div id="frameBias" role="group" aria-label="시간봉별 강약과 차트 전환"></div>
+   <p id="reason"></p><div id="frameBias" role="group" aria-label="20선 대비 종가 위치와 차트 전환"></div>
   </div>
-  <div id="scenarios"><div id="closeRules" aria-label="다음 봉 마감 조건"></div><div id="ifClose" hidden><span id="ifWhen"></span><b id="ifOutcome"></b></div><button type="button" id="ifShift" hidden title="종가만 변경한 가정의 계산 방식"></button></div>
-  <div id="contributions" role="group" aria-label="판단 근거별 점수와 상세 설명"></div>
+  <div id="scenarios"><div id="closeRules" aria-label="다음 봉 마감 조건"></div><div id="ifClose" hidden><span id="ifWhen"></span><b id="ifOutcome"></b></div></div>
+  <div id="contributions" role="group" aria-label="요소별 관측값과 상세 설명"></div>
  </section>
  <div class="board" id="board">
   <section class="panel chart">
    <div class="row chartHead">
     <div class="row" id="quote"></div>
-    <div class="seg end" id="frames" role="group" aria-label="시간봉 선택"><button data-min="15">15분</button><button data-min="60">1시간</button><button data-min="240">4시간</button></div><button aria-label="큰 화면으로 보기" id="expand" class="sq"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button>
+    <div class="seg end" id="frames" role="group" aria-label="시간봉 선택"><button data-min="15">15분</button><button data-min="60">1시간</button><button data-min="240">4시간</button><button data-min="1440">일봉</button><button data-min="10080">주봉</button></div><button aria-label="큰 화면으로 보기" id="expand" class="sq"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button>
    </div>
    <div id="ticker" hidden>
     <div class="microHead"><span id="tickAge"></span><b id="tickMove"></b></div>
     <div id="mini"><svg viewBox="0 0 320 38" preserveAspectRatio="none" aria-label="최근 최대 60초의 체결가"><defs><linearGradient id="shade" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".25"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path id="tickShade" fill="url(#shade)"/><path id="tickLine" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><i id="tickDot"></i></div>
     <button type="button" class="microFlow" id="fillInfo" aria-haspopup="dialog" title="호가별 체결 비중 보기"><span class="fillTitle"><span>매도호가 체결</span><b id="pressure"></b></span><span class="split"><i></i></span><span id="tapeHint">파는 쪽이 부른 가격에 거래</span></button>
    </div>
-   <div id="legend" class="row" aria-label="차트 표시 지표"></div>
+   <button type="button" hidden id="longStatus" aria-live="polite"></button><div id="legend" class="row" aria-label="차트 표시 지표"></div>
    <div class="row" id="chartNav" role="group" aria-label="차트 이동과 확대">
      <button id="windowHelp" title="차트 조작법" aria-label="차트 조작법"><span class="mouseHint">드래그 이동 · 휠 확대/축소</span><span class="touchHint">밀기 · 두 손가락 확대</span></button>
      <span id="windowHint" hidden></span>
@@ -57,6 +57,7 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
       <button id="rightEdge" title="현재 배율을 유지하고 오른쪽 끝으로 이동">최신으로</button>
      </div>
    </div>
+   <div id="historyNav"></div>
    <div id="plot"><button id="resume" class="outline" hidden>복기 중 · 실시간 복귀</button><canvas tabindex="0" aria-label="캔들 및 거래량. 드래그나 좌우 방향키로 이동, 휠이나 더하기·빼기로 확대 및 축소, End로 최신 시점, 0으로 초기화."></canvas><div class="tooltip" hidden></div></div>
    <div class="row scrub">
     <span id="when"></span>
@@ -100,6 +101,6 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
  <footer class="row"><span><b id="origin">OKX USDT 무기한</b> · 한국시간 · 진행 봉과 마감 봉 구분</span><a href="research.html#liq">BTC 청산맵</a><a href="research.html#chain">온체인</a><a href="research.html#chart">기존 BTC 분석</a></footer>
 </main>
 <dialog id="modal"><div class="row dialogTitle"><h2></h2><button data-i="x" class="sq end" id="dismiss" aria-label="닫기"></button></div><div id="content"></div></dialog>
-<script src="observation.js"></script><script src="tape.js"></script><script src="flow.js"></script><script src="stream.js"></script><script src="okx.js"></script><script src="wire.js"></script><script src="context.js"></script><script src="indicators.js"></script><script src="indicator-chart.js"></script><script src="outlook.js"></script><script src="timeframes.js"></script><script src="insights.js"></script><script src="evidence.js"></script><script src="overview.js"></script>
+<script src="observation.js"></script><script src="tape.js"></script><script src="flow.js"></script><script src="stream.js"></script><script src="okx.js"></script><script src="wire.js"></script><script src="context.js"></script><script src="indicators.js"></script><script src="indicator-chart.js"></script><script src="outlook.js"></script><script src="timeframes.js"></script><script src="insights.js"></script><script src="deep.js"></script><script src="longbars.js"></script><script src="exploration.js"></script><script src="reading.js"></script><script src="validation.js"></script><script src="overview.js"></script>
 </body>
 </html>

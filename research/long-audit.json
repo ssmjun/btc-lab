@@ -1,0 +1,146 @@
+[
+  {
+    "symbol": "BTCUSDT",
+    "m": 1440,
+    "observations": 2670,
+    "earliest": 1588723200000,
+    "full": {
+      "up": {
+        "n": 133,
+        "hits": 61,
+        "rate": 45.86466,
+        "reference": 49.58859
+      },
+      "down": {
+        "n": 121,
+        "hits": 50,
+        "rate": 41.32231,
+        "reference": 50.41141
+      },
+      "count": 1823
+    },
+    "test": {
+      "up": {
+        "n": 18,
+        "hits": 6,
+        "rate": 33.33333,
+        "reference": 48.34254
+      },
+      "down": {
+        "n": 31,
+        "hits": 15,
+        "rate": 48.3871,
+        "reference": 51.65746
+      },
+      "count": 362
+    }
+  },
+  {
+    "symbol": "BTCUSDT",
+    "m": 10080,
+    "observations": 382,
+    "earliest": 1713139200000,
+    "full": {
+      "up": {
+        "n": 6,
+        "hits": 4,
+        "rate": 66.66667,
+        "reference": 48.22695
+      },
+      "down": {
+        "n": 8,
+        "hits": 4,
+        "rate": 50,
+        "reference": 51.77305
+      },
+      "count": 141
+    },
+    "test": {
+      "up": {
+        "n": 1,
+        "hits": 0,
+        "rate": 0,
+        "reference": 41.17647
+      },
+      "down": {
+        "n": 6,
+        "hits": 3,
+        "rate": 50,
+        "reference": 58.82353
+      },
+      "count": 51
+    }
+  },
+  {
+    "symbol": "ETHUSDT",
+    "m": 1440,
+    "observations": 2590,
+    "earliest": 1595635200000,
+    "full": {
+      "up": {
+        "n": 100,
+        "hits": 45,
+        "rate": 45,
+        "reference": 50.13714
+      },
+      "down": {
+        "n": 139,
+        "hits": 70,
+        "rate": 50.35971,
+        "reference": 49.86286
+      },
+      "count": 1823
+    },
+    "test": {
+      "up": {
+        "n": 17,
+        "hits": 8,
+        "rate": 47.05882,
+        "reference": 50
+      },
+      "down": {
+        "n": 26,
+        "hits": 15,
+        "rate": 57.69231,
+        "reference": 50
+      },
+      "count": 362
+    }
+  },
+  {
+    "symbol": "ETHUSDT",
+    "m": 10080,
+    "observations": 370,
+    "earliest": 1720396800000,
+    "full": {
+      "up": {
+        "n": 6,
+        "hits": 3,
+        "rate": 50,
+        "reference": 47.28682
+      },
+      "down": {
+        "n": 8,
+        "hits": 5,
+        "rate": 62.5,
+        "reference": 52.71318
+      },
+      "count": 129
+    },
+    "test": {
+      "up": {
+        "n": 1,
+        "hits": 0,
+        "rate": 0,
+        "reference": 41.17647
+      },
+      "down": {
+        "n": 5,
+        "hits": 3,
+        "rate": 60,
+        "reference": 58.82353
+      },
+      "count": 51
+    }
+  }
+]

@@ -191,3 +191,46 @@ test('In-range trend invalidations use the same moving threshold as the dashboar
     assert.match(o.invalidate,/20선 기준/)
  }
 })
+
+test('Daily and weekly rows use their own pivots and leave the three-period evidence model unchanged',()=>{
+  const evidence = require('../evidence')
+  const single = require('../outlook').read
+  const monday = Date.UTC(2026,11,28)
+  for (const type of ['sma','ema']) for (const digits of [1,2]) {
+    const make = (m,end,dir)=>native(Array.from({length:64},(_,i)=>{
+      const close=1000+dir*i
+      return {...candle(end-(64-i)*width(m),close),high:close+2,low:close-2}
+    }),m,{type})
+    const options = {anchor,type,digits}
+    const base = grid(m=>make(m,boundary(anchor,m),1))
+    const view = {...base,1440:make(1440,boundary(anchor,1440),1),10080:make(10080,monday,-1)}
+    const out = read(view,options)
+    assert.equal(out.ready,true)
+    assert.deepEqual(out.rows,read(base,options).rows)
+    assert.deepEqual(out.levels,read(base,options).levels)
+    assert.deepEqual(evidence.read(view,options),evidence.read(base,options))
+    assert.deepEqual(out.allRows.map(r=>r.minutes),[15,60,240,1440,10080])
+    assert.deepEqual(out.allLevels,out.levels.concat(out.longLevels))
+    assert.deepEqual(out.longRows.map(r=>r.closeTime),[boundary(anchor,1440),monday])
+    for(const [i,r] of out.longRows.entries()){
+      const l=out.longLevels[i], m=r.minutes
+      assert.equal(l.m,m)
+      assert.equal(l.when,r.closeTime+width(m))
+      assert.equal(l.value,r.exitValue)
+      assert.equal(l.op,r.dir===1?'lte':'gte')
+      assert.notEqual(side(nextBar(view[m],m,l.value,type)),r.dir)
+      assert.equal(side(nextBar(view[m],m,l.value+r.dir/10**digits,type)),r.dir)
+      const reading=single(view,m,type,r)
+      assert.equal(reading.levels[1].value,l.value)
+      assert.match(reading.invalidate,/20선 기준/)
+    }
+    const future = nextBar(view[10080],10080,10000,type)
+    assert.deepEqual(read({...view,10080:[...view[10080],future]},options),out)
+    const stale = read({...view,10080:view[10080].slice(0,-1)},options)
+    assert.equal(stale.ready,true)
+    assert.deepEqual(stale.longRows.map(r=>r.minutes),[1440])
+    const neutral = read({...base,10080:make(10080,monday,0)},options)
+    assert.deepEqual(neutral.longLevels.map(l=>l.op),['gte','lte'])
+    assert.deepEqual(neutral.longLevels.map(l=>l.value),[1000+10**-digits,1000-10**-digits])
+  }
+})

@@ -7,7 +7,7 @@
 })(globalThis, function () {
   'use strict'
   const periods = [20, 60, 120, 240]
-  const label = {15:'15분봉',60:'1시간봉',240:'4시간봉'}
+  const label = {15:'15분봉',60:'1시간봉',240:'4시간봉',1440:'일봉',10080:'주봉'}
   const valid = v => Number.isFinite(v) && v > 0
   const cmp = (a,b) => !valid(a) || !valid(b) || Math.abs(a-b) < Math.max(a,b)*1e-12 ? 0 : Math.sign(a-b)
   const face = d => d > 0 ? '상승' : '하락'
@@ -38,10 +38,13 @@
     const here = context(a)
     const {position,slope,lean,chain,long,stacked} = here
     const longSlope = slope(120) === slope(240) ? slope(120) : 0
-    const peers = [60,240].filter(m=>m>minutes).flatMap(m=>{
-      // Ignore a higher timeframe's unfinished or stale bar during replay.
-      const sample = (view[m] || []).filter(x=>complete(x) && x.closeTime <= b.closeTime)
-      if (!sample.length || b.closeTime - sample.at(-1).closeTime >= m*60000) return []
+    const peers = [60,240,1440,10080].filter(m=>m>minutes).flatMap(m=>{
+      // Use only the higher candle that had closed by this exact close.
+      // Weekly boundaries are Monday 00:00 UTC, including in replay.
+      const width = m*60000, offset = m===10080 ? 4*86400000 : 0
+      const end = Math.floor((b.closeTime-offset)/width)*width + offset
+      const sample = (view[m] || []).filter(x=>complete(x) && x.closeTime <= end)
+      if (sample.at(-1)?.closeTime !== end) return []
       const c = context(sample)
       return c.lean ? [{m,dir:c.lean}] : []
     })
@@ -78,8 +81,9 @@
       why = crossText || (slope(20)?rising+' 종가는 '+gapText+'입니다.':'20선이 3봉 전과 같고 종가는 '+gapText+'입니다.')
     } else {
       const opposite = (position(60)===-dir && slope(60)===-dir) || (long===-dir && position(120)===-dir && position(240)===-dir)
-      title = conflict ? ''+label[conflict.m]+' '+face(-dir)+'세 속 단기 '+(dir>0?'반등':'조정') :
-        opposite ? (dir>0?'하락 흐름 속 단기 반등':'상승 흐름 속 단기 조정') :
+      const move = (minutes>=1440?frame:'단기')+' '+(dir>0?'반등':'조정')
+      title = conflict ? label[conflict.m]+' '+face(-dir)+'세 속 '+move :
+        opposite ? face(-dir)+' 흐름 속 '+move :
         lean && stacked===dir && longSlope!==-dir ? direction+' 추세가 이어지는 구간' :
         dir>0?'반등이 이어질 수 있는 구간':'하락 압력이 커진 구간'
       const detail = stacked===dir ? '네 이평선이 '+(dir>0?'정배열':'역배열')+'입니다.' :

@@ -99,3 +99,27 @@ test('Uninitialized and flat markets remain neutral without imaginary prices', (
   assert.match(flat.confirm,/502 위/)
   assert.match(flat.invalidate,/498 아래/)
 })
+
+test('Daily context compares the last closed Monday week and ignores the unfinished or stale week',()=>{
+  const monday=Date.UTC(2026,11,28), day=86400000
+  function sample(minutes,end,dir){
+    const step=minutes*60000
+    return native(Array.from({length:320},(_,i)=>{
+      const close=1000+dir*i
+      return {time:end-(320-i)*step,open:close-dir,high:close+2,low:close-2,close,volume:10}
+    }),minutes)
+  }
+  const daily=sample(1440,monday+4*day,1), weekly=sample(10080,monday,-1)
+  const view={1440:daily,10080:weekly}
+  const d=read(view,1440),w=read(view,10080)
+  assert.match(d.title,/주봉 하락세 속 일봉 반등/)
+  assert.match(d.counter,/주봉/)
+  assert.match(d.confirm,/다음 일봉이/)
+  assert.match(w.invalidate,/다음 주봉이/)
+  assert.equal(w.bias,'down')
+  const local=read({1440:daily},1440)
+  assert.deepEqual(read({...view,10080:weekly.slice(0,-1)},1440),local)
+  assert.deepEqual(read({...view,10080:set(weekly,{closed:false})},1440),local)
+  assert.deepEqual(read({...view,10080:weekly.concat({...weekly.at(-1),closeTime:monday+7*day,close:1500})},1440),d)
+  assert.doesNotMatch(text(d)+text(w),/매수하|진입|승률|확률|NaN|null|undefined/)
+})

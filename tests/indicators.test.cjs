@@ -26,6 +26,22 @@ test('UTC aggregation drops incomplete edge groups and preserves taker quantitie
   assert.equal(series(input(16), 240)[0].closeTime, 16*step)
 })
 
+test('Long groups retain full UTC days and Monday weeks only, never a partial or session VWAP', () => {
+  const monday = Date.UTC(2026,11,28), day = 86400000
+  for (const m of [1440,10080]) {
+    const count = m/15, width = count*step
+    const raw = input(count+6).map((b,i)=>({...b,time:monday+(i-3)*step}))
+    const [b,...rest] = series(raw,m)
+    assert.equal(rest.length,0)
+    assert.deepEqual([b.time,b.closeTime,b.open,b.close,b.volume,b.buy,b.vwap],
+      [monday,monday+width,raw[3].open,raw[count+2].close,10*count,6*count,null])
+    assert.equal(series(raw,m,{asOf:monday+width-1}).length,0)
+    assert.equal(native([b],m)[0].vwap,null)
+    assert.throws(()=>native([{...b,time:monday+step}],m),RangeError)
+  }
+  assert.throws(()=>native([bar(0,{time:monday+3*day})],10080),RangeError)
+})
+
 test('SMA-seeded EMA, Wilder ATR and RSI have independent warmup windows', () => {
   const a = series(input(60))
   for (const n of [9,21,50]) {
@@ -152,11 +168,12 @@ function projectedResult(raw, tick, minutes, type) {
 }
 function varying(i, minutes) {
   const close = 1200 + Math.sin(i/3)*17 + Math.cos(i/7)*9
-  return {time:i*minutes*60000,open:close-1,high:close+4,low:close-2,close,volume:3.146*(i%13)}
+  const offset = minutes===10080 ? 4*86400000 : 0
+  return {time:offset+i*minutes*60000,open:close-1,high:close+4,low:close-2,close,volume:3.146*(i%13)}
 }
 
 test('Projected tick matches the next native close exactly in both MA modes across all timeframes', () => {
-  for (const minutes of [15,60,240]) for (const type of ['sma','ema']) {
+  for (const minutes of [15,60,240,1440,10080]) for (const type of ['sma','ema']) {
     const raw = Array.from({length:322}, (_,i)=>varying(i,minutes))
     const bars = native(raw,minutes,{type})
     const original = structuredClone(bars)
@@ -168,6 +185,10 @@ test('Projected tick matches the next native close exactly in both MA modes acro
       const live = Object.freeze({...value,closeTime:value.time+minutes*60000})
       assert.deepEqual(project(bars,live,type),projectedResult(raw,live,minutes,type))
       assert.deepEqual(project(bars,live),project(bars,live,type))
+      if(minutes>=1440){
+        assert.equal(project(bars,live).vwap,null)
+        assert.ok(Number.isFinite(project(bars,live).ma240))
+      }
     }
     assert.deepEqual(bars,original)
   }
