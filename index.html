@@ -43,7 +43,7 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
    <div id="ticker" hidden>
     <div class="microHead"><span id="tickAge"></span><b id="tickMove"></b></div>
     <div id="mini"><svg viewBox="0 0 320 38" preserveAspectRatio="none" aria-label="최근 최대 60초의 체결가"><defs><linearGradient id="shade" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".25"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path id="tickShade" fill="url(#shade)"/><path id="tickLine" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><i id="tickDot"></i></div>
-    <div class="microFlow"><div><span>매수 주도</span><b id="pressure"></b></div><div class="split"><i></i></div><span id="tapeHint"></span></div>
+    <button type="button" class="microFlow" id="fillInfo" aria-haspopup="dialog" title="호가별 체결 비중 보기"><span class="fillTitle"><span>매도호가 체결</span><b id="pressure"></b></span><span class="split"><i></i></span><span id="tapeHint">파는 쪽이 부른 가격에 거래</span></button>
    </div>
    <div id="legend" class="row" aria-label="차트 표시 지표"></div>
    <div id="plot"><button id="resume" class="outline" hidden>복기 중 · 실시간 복귀</button><canvas tabindex="0" aria-label="캔들 및 거래량. 이전 봉 버튼이나 좌우 방향키로 복기를 시작할 수 있습니다."></canvas><div class="tooltip" hidden></div></div>

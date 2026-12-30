@@ -63,7 +63,7 @@ function contrary(p){
  const f=p.observation,s=p.signal||p.candidate;
  if(f.shock)return labelsWhy.shock;
  if(s*f.trend<0)return 'EMA 방향과 ADX는 '+(f.trend>0?'상승':'하락')+' 추세를 가리킵니다.';
- if(f.taker!=null&&s*f.taker<0)return '최근 3봉에서 '+(s>0?'매도':'매수')+' 주도 체결량이 더 많습니다.';
+ if(f.taker!=null&&s*f.taker<0)return '최근 3봉에서 '+(s>0?'매수호가에 바로 판':'매도호가에 바로 산')+' 비중이 높습니다.';
  if(f.fundPct!=null&&s*f.fundPct>0)return sideText(s)+' 쪽이 직전 펀딩비를 지불했습니다.';
  if(f.ratio<1)return '거래량이 직전 20봉 중앙값을 밑돕니다.';
  return '유사 구간도 손실 사례가 있어 손절 기준을 함께 봐야 합니다.'
@@ -113,7 +113,7 @@ function renderStrategy(x,p,preview,markup,estimates){
  const evidence=[
   ['추세',f.shock?'변동성 급등':f.trend>0?'상승':f.trend<0?'하락':'혼조','ADX '+fmt(f.adx,1)+' · RSI '+fmt(f.rsi,1)],
   ['마감 봉',fmtN(f.movePct),'거래량 '+fmt(f.ratio,2)+'배'],
-  ['매수·매도 체결 차이',fmtN(f.taker),'최근 3봉 · 거래량 대비'],
+  ['호가별 체결량 차이',fmtN(f.taker),'최근 3봉 · (매도호가 체결량 − 매수호가 체결량) ÷ 전체 체결량'],
   ['미결제약정',fmtN(f.oiPct),'동일 시각 선물 수량'],
   ['정산 펀딩비',fmtN(f.fundPct,4),f.fundPct==null?'미반영':f.fundPct>0?'롱 지급':f.fundPct<0?'숏 지급':'중립'],
   ['온체인 거래 수',fmtN(f.chainPct),'주간 변화 · 48시간 지연']

@@ -57,13 +57,30 @@ test('Candle takeaways prioritize range breaks and failed attempts over wick rat
 test('One-hour pressure is volume weighted and never inferred from incomplete or four-hour tape',()=>{
   const rows = [bar(3),bar(2),bar(1),bar(0,{volume:1000,buy:10,buyPct:1})]
   const weighted = read(rows,options)
-  assert.match(weighted.flow,/매도 주도.*엇갈려/)
-  assert.match(weighted.taker,/매도가 많아도/)
-  assert.match(read([bar(3),bar(2),bar(1),bar()],options).flow,/매수 주도.*뒷받침/)
-  assert.match(read([bar(0,{time:end-4*step})],{...options,minutes:60}).flow,/매수 주도/)
+  assert.match(weighted.flow,/매수호가에 바로 판 비중.*엇갈립/)
+  assert.match(weighted.taker,/매수호가.*바로 판 비중.*시가를 밑돌지/)
+  assert.match(read([bar(3),bar(2),bar(1),bar()],options).flow,/매도호가에 바로 산 비중.*뒷받침/)
+  assert.match(read([bar(0,{time:end-4*step})],{...options,minutes:60}).flow,/매도호가에 바로 산 비중/)
   for (const partial of [rows.slice(1),[bar(4),...rows.slice(1)],[bar(3,{buy:null}),...rows.slice(1)]])
-    assert.doesNotMatch(read(partial,options).flow,/주도 체결/)
-  assert.doesNotMatch(read(rows,{...options,minutes:240}).flow,/주도 체결/)
+    assert.doesNotMatch(read(partial,options).flow,/호가에 바로/)
+  assert.doesNotMatch(read(rows,{...options,minutes:240}).flow,/호가에 바로/)
+})
+
+test('Aggressive buyers take the ask, sellers take the bid, and neither implies more total buyers or sellers',()=>{
+  const explanation = (buyPct,open=99) => read([bar(0,{buyPct,open})],options).taker
+  assert.match(explanation(55),/파는 쪽.*매도호가.*바로 산 비중.*고점을 높이/)
+  assert.match(explanation(100,102),/매도호가.*바로 산 비중.*시가를 넘지/)
+  assert.match(explanation(45,102),/사는 쪽.*매수호가.*바로 판 비중.*저점을 낮추/)
+  assert.match(explanation(0),/매수호가.*바로 판 비중.*저점 이탈/)
+  for(const buyPct of [46,50,54])assert.match(explanation(buyPct),/비중이 비슷/)
+  for(const buyPct of [-1,null,101,NaN])assert.match(explanation(buyPct),/확인할 수 없/)
+  for(const buyPct of [0,45,50,55,100]) {
+    const candles = [bar(0,{time:end-4*step,buy:buyPct,buyPct})]
+    const {taker,flow} = read(candles,{...options,minutes:60,change1h:-1})
+    assert.doesNotMatch(taker+flow,/매[수도] (주도|우위)|매[수도]가 많/)
+    if(buyPct<=45)assert.match(flow,/매수호가에 바로 판 비중.*하락 흐름/)
+    if(buyPct>=55)assert.match(flow,/매도호가에 바로 산 비중.*하락과 엇갈립/)
+  }
 })
 
 test('Flow distinguishes declining contracts, stale settlement, and missing evidence',()=>{

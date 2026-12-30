@@ -55,7 +55,7 @@ function daySummary(t,x){
   '<span class="dtSub">'+Intraday.TF[t].name+'</span>'+
   (x?dayMeter(x.candidate.long)+dayMeter(x.candidate.short)+
     '<span class="dtSub">'+x.feed+' · 마감까지 '+dayTime(x.candidate.time-x.now)+'</span>':
-    '<span class="dtWait">최근 봉과 매수 체결량을 확인 중입니다.<br>확인 전에는 신호를 보류합니다.</span>')
+    '<span class="dtWait">최근 봉과 호가별 체결량을 확인 중입니다.<br>확인 전에는 신호를 보류합니다.</span>')
 }
 const dayUnits={price:' USDT',btc:' BTC',pct:'%'};
 const dayOps={'>':'초과','<':'미만','>=':'이상','<=':'이하'};
@@ -106,7 +106,7 @@ function dayInline(){
  }).join('')+'</div>';
  $('brief').innerHTML='<p>진행 봉 기준 · '+clock(b.time).slice(0,5)+' KST 마감</p>'+compact(b.long)+compact(b.short)+
   (p?'<p>모의 '+daySide(p.side)+' 진입 '+price(p.entry)+' · 손절 '+price(p.stop)+' · 목표 '+price(p.target)+'</p>':'')+
-  '<small>체결 우위는 시장가 매수·매도량 차이의 비율입니다. 변동폭은 마감 때만 갱신됩니다.</small>';
+  '<small>호가별 차이는 매도호가 체결량에서 매수호가 체결량을 뺀 뒤 전체 체결량으로 나눈 값입니다. 변동폭은 마감 때만 갱신됩니다.</small>';
 }
 function notifyDay(x){
  if(!x)return;

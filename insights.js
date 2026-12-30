@@ -90,7 +90,7 @@
     const {open,high,low,close,priorHigh:top,priorLow:floor} = b
     if (![open,high,low,close].every(price) || high < Math.max(open,close) || low > Math.min(open,close))
       return '시가와 고가·저가가 확인되면 꼬리와 몸통을 비교합니다.'
-    if (high === low) return '봉 안에서 가격 변화가 없어 매수·매도 우위를 가리기 어렵습니다.'
+    if (high === low) return '봉 안에서 가격 변화가 없어 방향을 가리기 어렵습니다.'
     if (price(top) && price(floor) && top >= floor) {
       if (close > top || close < floor) {
         const up = close > top
@@ -130,11 +130,14 @@
   function positioning(bars, b, minutes, data, change1h) {
     const pressure = percent(b.buyPct) ? strength(b.buyPct) : null
     const body = Math.sign(b.close-b.open)
-    const taker = pressure == null || !price(b.open) ? '마감 봉의 매수·매도 우위는 확인되지 않았습니다.' :
-      !pressure ? '주도 체결량 차이가 작아 방향을 뒷받침할 근거가 약합니다.' :
-      body !== pressure ? (pressure>0?'매수가 많아도 시가를 넘지 못해 고점 돌파 확인이 필요합니다.':'매도가 많아도 시가를 밑돌지 않아 저점 이탈 확인이 필요합니다.') :
-      pressure>0 ? '매수 우위가 양봉으로 이어졌습니다. 다음 봉도 고점을 높이는지 보세요.' :
-      '매도 우위가 음봉으로 이어졌습니다. 다음 봉도 저점을 낮추는지 보세요.'
+    // buyPct represents the taker side. A buyer crossing the spread
+    // takes the resting ask, and a seller takes the resting bid.
+    const taker = pressure == null || !price(b.open) ? '마감 봉의 호가별 체결 비중을 확인할 수 없습니다.' :
+      !pressure ? '매도호가와 매수호가에 체결된 비중이 비슷해 방향을 가리기 어렵습니다.' :
+      pressure>0 ? '파는 쪽이 부른 가격(매도호가)에 바로 산 비중이 높습니다. ' +
+        (body>0?'양봉에 이어 다음 봉도 고점을 높이는지 보세요.':'종가는 시가를 넘지 못해 고점 돌파 확인이 필요합니다.') :
+      '사는 쪽이 부른 가격(매수호가)에 바로 판 비중이 높습니다. ' +
+        (body<0?'음봉에 이어 다음 봉도 저점을 낮추는지 보세요.':'종가는 시가를 밑돌지 않아 저점 이탈 확인이 필요합니다.')
     const fresh = Number.isSafeInteger(data.fundingTime) && data.fundingTime >= 0 && data.fundingTime <= b.closeTime &&
       b.closeTime - data.fundingTime < 8*hour && num(data.fundingPct)
     const funding = !fresh ? '이 마감 시점에 적용할 최근 정산 기록이 없습니다.' :
@@ -154,12 +157,13 @@
     } else {
       const tape = hourPressure(bars,minutes)
       const move = direction(p)
+      const fills = tape>0 ? '매도호가에 바로 산 비중' : '매수호가에 바로 판 비중'
       flow = '한 시간 동안 가격이 ' + move + '하고 미결제약정은 ' +
         (oiSign>0?'늘었습니다. ':oiSign<0?'줄었습니다. ':'비슷했습니다. ')
-      flow += tape && tape !== p ? (tape>0?'매수':'매도') + ' 주도 체결과 가격이 엇갈려 ' + move + ' 지속 여부가 불분명합니다.' :
+      flow += tape && tape !== p ? fills + '이 높아 가격 ' + move + '과 엇갈립니다.' :
         oiSign<0 ? '포지션 정리가 겹쳐 새 자금이 ' + move + '을 이끌었다고 보기 어렵습니다.' :
         !oiSign ? '계약 증가가 동반되지 않아 ' + move + ' 지속 근거가 약합니다.' :
-        tape === p ? (tape>0?'매수':'매도') + ' 주도 체결도 같은 방향이라 ' + move + ' 흐름을 뒷받침합니다.' :
+        tape === p ? fills + '도 높아 ' + move + ' 흐름을 뒷받침합니다.' :
           '다음 시간에도 계약 수가 늘며 가격이 같은 방향으로 가는지 보세요.'
     }
     return {flow,taker,oi,funding}

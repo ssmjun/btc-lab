@@ -43,7 +43,7 @@ function signalState(z){
   reason:'마감 돌파·장기 추세·체결 방향 일치 · 다음 시가 기준 모의 진입'};
  if(f.signal&&!z.confirmed)return {word:sideText(f.signal)+' 보류',color:'amber',reason:'가격 조건은 충족했지만 방향별 검증을 통과하지 못했습니다.'};
  if(f.flow==null)return {word:'관망',color:'amber',reason:'체결 자료 부족으로 방향을 정할 수 없습니다.'};
- const why=[f.price<=f.upper?'상단 돌파 대기':'',f.trend!==1?'장기 상승 추세 미확인':'',f.flow<=0?'매수 체결 우위 미확인':''].filter(Boolean);
+ const why=[f.price<=f.upper?'상단 돌파 대기':'',f.trend!==1?'장기 상승 추세 미확인':'',f.flow<=0?'매도호가 체결 비중 50% 이하':''].filter(Boolean);
  return {word:'관망',color:'amber',reason:why.join(' · ')||'방향별 진입 조건 대기'};
 }
 function renderSignals(){
@@ -63,7 +63,7 @@ function renderSignals(){
  }else{
   const p=z?.position,plan=z?.confirmed;
   const badge=(ok,txt)=>'<span class="tag '+(ok?'green':'muted')+'">'+(ok?'충족':'대기')+' · '+txt+'</span>';
-  const rules=f?'<div class="sgRules">'+badge(f.price>f.upper,'60봉 상단 돌파')+badge(f.trend===1,'240봉선 상승·상회')+badge(f.flow>0,'순매수 체결')+'</div>':'';
+  const rules=f?'<div class="sgRules">'+badge(f.price>f.upper,'60봉 상단 돌파')+badge(f.trend===1,'240봉선 상승·상회')+badge(f.flow>0,'매도호가 체결 50% 초과')+'</div>':'';
   const details=f?metric(['마감가',price(f.price)],['다음 돌파 상단',price(f.nextHigh)],['240봉 평균',price(f.base)],['3봉 체결 차이',ink(f.flow)],['다음 마감',short(f.time+steps['4h'])]):'';
   const note=p?'모의 진입 시각 '+date(p.entryTime)+' · 최초 스톱 '+price(p.initialStop)+' · 변동성에 따른 모의 비중 '+pct(p.size*100,1):plan?'돌파 마감 다음 시가에 모의 진입합니다. 초기 손절 거리는 '+price(f.width)+' USDT입니다.':'다음 상단을 종가로 넘고 장기 추세와 체결 방향이 함께 확인돼야 합니다.';
   el.innerHTML='<div class="panel pad sgNow"><div class="row">'+header+'<small>'+end+'</small></div><p>'+s.reason+'</p>'+rules+details+
@@ -104,7 +104,7 @@ function showExperiment(){
  const old=r.old;
  const loss=block('기존 300봉에서 왜 손실이 났나',table(['방향','거래','비용 전','거래비용 후','펀딩 포함'],[['롱',old.long],['숏',old.short],['합계',old.all]].map(([k,b])=>[k,b.count,ink(b.gross),ink(b.beforeFunding),ink(b.returnPct)]))+
  '<p>고정 사례 · '+date(r.oldStart)+' ~ '+date(r.end)+' KST</p><p>롱 3건 중 추세가 불명확했던 2건이 손절됐습니다. 숏은 37건 중 10건이 손절됐고 평균 손실 폭이 평균 이익 폭보다 컸습니다. 잦은 거래로 비용 차감 뒤 손실로 돌아섰습니다.</p>');
- const methods='<details class="panel pad lower"><summary>신호 생성 규칙과 펀딩 계산</summary><p>직전 60봉 고가를 종가로 넘고, 240봉 단순평균 위에서 평균선이 6봉 전보다 높으며 최근 3봉 시장가 매수 체결량이 매도보다 많아야 합니다. 숏은 반대로 계산합니다. 미완성 봉으로 신호를 확정하지 않습니다.</p>'+
+ const methods='<details class="panel pad lower"><summary>신호 생성 규칙과 펀딩 계산</summary><p>직전 60봉 고가를 종가로 넘고, 240봉 단순평균 위에서 평균선이 6봉 전보다 높으며 최근 3봉에서 파는 쪽이 부른 가격(매도호가)에 바로 산 수량이 전체 체결량의 절반을 넘어야 합니다. 숏은 반대로 계산합니다. 미완성 봉으로 신호를 확정하지 않습니다.</p>'+
  '<p>다음 시가 진입 · 최근 20개 진폭(TR) 평균의 3배를 초기 손절 폭으로 둡니다. 손절 시 모의 자산 1%를 잃는 크기까지, 최대 1배로 제한합니다. 실제 손실은 갭과 비용 때문에 커질 수 있습니다. 30봉 저점으로 스톱을 올리며 분기 마지막 봉에는 종료합니다. 분기 경계는 UTC입니다.</p>'+
  '<p>2020년 7월~2023년에 30·60·120봉을 비교해 비용 2배 기준 양방향 수익률이 높은 길이를 골랐습니다. 방향별로 개발 15건, 2024년 선별 5건 이상이며 양쪽 모두 비용 2배 손익이 양수여야 합니다. 2025년 1월~2026년 10월은 선택 후 평가, 2026년 11월 이후는 처음 문제를 발견한 최근 구간입니다.</p>'+
  '<p>편도 수수료 5bp와 슬리피지 2bp를 반영했습니다. 두 배 실험은 이 둘만 높입니다. 보유 중 실제 정산 펀딩률과 표시가격을 사용하고 정산 직후 진입으로 가정합니다. '+fmt(r.settlements)+'회 중 초기 '+fmt(r.proxy)+'회의 표시가격은 동일 시각 바이낸스 4시간 표시가격 시가로 대체했습니다. 세금·강제청산은 제외합니다.</p>'+

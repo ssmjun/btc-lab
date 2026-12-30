@@ -103,7 +103,7 @@
     } else if (dir && position(60)===-dir) {
       counter = '종가는 아직 60선 '+price(b.ma60)+' '+side(-dir)+'입니다.'
     } else if (contraryFlow) {
-      counter = '시장가 '+(dir>0?'매도':'매수')+' 체결 비중이 '+(dir>0?100-b.buyPct:b.buyPct).toFixed(1)+'%로 더 높습니다.'
+      counter = (dir>0?'매수호가에 바로 판':'매도호가에 바로 산')+' 비중이 '+(dir>0?100-b.buyPct:b.buyPct).toFixed(1)+'%로 더 높습니다.'
     } else if (vol && b.relativeVolume < 0.995) {
       counter = '거래량이 직전 20봉 평균의 '+vol+'에 그쳤습니다.'
     } else if (stretched) {

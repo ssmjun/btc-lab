@@ -101,12 +101,13 @@ function drawTape(force=false){
  $('tickAge').textContent=data.elapsed?'최근 '+data.elapsed+'초':'체결 수신 중'
  $('tickMove').textContent=labelPct(change,3)
  $('tickMove').style.color=color
- const pressure=num(data.buyPct)?data.buyPct>=55?1:data.buyPct<=45?-1:0:0
- $('tapeHint').textContent=data.elapsed<10?'체결 집계 중':!num(data.buyPct)?'체결량 미확인':!pressure?'매수·매도 균형':
-   pressure*change>0?(pressure>0?'매수 우위 · 가격 상승':'매도 우위 · 가격 하락'):
-   (pressure>0?'매수 우위 · 상승 미확인':'매도 우위 · 하락 미확인')
- $('pressure').textContent=num(data.buyPct)?fmt(data.buyPct,1)+'%':'—'
- $('pressure').style.color=num(data.buyPct)?byTone(data.buyPct-50):'#abb5c6'
+ const ask=num(data.buyPct)?Math.round(data.buyPct*10)/10:null
+ $('pressure').textContent=ask==null?'—':fmt(ask,1)+'%'
+ $('tapeHint').textContent=ask==null?'호가 구분 대기':'파는 쪽이 부른 가격에 거래'
+ $('fillInfo').dataset.ask=ask??''
+ $('fillInfo').dataset.move=change??''
+ $('fillInfo').dataset.window=$('tickAge').textContent
+ $('fillInfo').setAttribute('aria-label','매도호가 체결 '+$('pressure').textContent+' · 호가별 체결 비중 보기')
  document.querySelector('.split i').style.width=(data.buyPct??0)+'%'
  document.querySelector('.split').hidden=!num(data.buyPct)
 }
@@ -321,7 +322,7 @@ function readout(){
   html('measures',row('VWAP 이격',v==null?'계산 대기':v>0?'평균가 위':v<0?'평균가 아래':'평균가 일치',labelPct(v),rail(v==null?null:50+v*25,byTone(v),[50],50))+
     row('RSI 14',rsiText,fmt(rsi,1),rail(rsi,'transparent',[30,50,70],0,'rsi'))+
     row('상대 거래량',asVol,multiple(vol),rail(volPct,vol>=1?amber:'#889bb8',[50]))+
-    row('매수 주도 비중',buy==null?(flowPending&&!cutoff?'집계 대기':'자료 없음'):buy>=55?'매수 우위':buy<=45?'매도 우위':'균형',buy==null?'—':fmt(buy,1)+'%',rail(buy,byTone(buy-50),[50],50)))
+    row('매도호가 체결',buy==null?(flowPending&&!cutoff?'집계 대기':'자료 없음'):'마감 봉 거래량 중',buy==null?'—':fmt(buy,1)+'%',rail(buy,'#88bcff',[50],50)))
 }
 function chart(){
   const bars=view[minutes],b=bars.at(-1)
@@ -372,9 +373,9 @@ function drawFlow(){
   }
   const oiNow=liveWanted&&!cutoff&&base.venue===selected&&selected==='okx'&&Math.abs(Date.now()-a?.currentOi?.time)<120000?a.currentOi:null
   const noTaker=base.venue==='okx'?'OKX 마감 통계 미제공 · 최근 체결은 차트 위에서 확인하세요.':wait
-  html('flows',card('주도 체결량',names[minutes]+'봉',
-    num(buy)?'<b class="up">매수 '+fmt(buy,1)+'%</b><small class="end">매도 '+fmt(100-buy,1)+'%</small>':'<b>—</b>',
-    num(buy)?'<div class="balance"><span style="width:'+buy+'%"></span></div><p>매수 '+fmt(b.buy,2)+' · 매도 '+fmt(b.volume-b.buy,2)+' '+slug(pair)+'</p><p class="meaning">'+interpretation.taker+'</p>':'<p>'+noTaker+'</p>')+
+  html('flows',card('호가별 체결 비중',names[minutes]+'봉',
+    num(buy)?'<span class="askFill">매도호가 <b>'+fmt(Math.round(buy*10)/10,1)+'%</b></span><span class="bidFill end">매수호가 <b>'+fmt(100-Math.round(buy*10)/10,1)+'%</b></span>':'<b>—</b>',
+    num(buy)?'<div class="balance"><span style="width:'+buy+'%"></span></div><p>매도호가에 바로 산 수량 '+fmt(b.buy,2)+' '+slug(pair)+'<br>매수호가에 바로 판 수량 '+fmt(b.volume-b.buy,2)+' '+slug(pair)+'</p><p class="meaning">'+interpretation.taker+'</p>':'<p>'+noTaker+'</p>')+
     (oiNow?card('미결제약정',time(oiNow.time)+' KST','<b>'+fmt(oiNow.value,2)+'</b><small>'+slug(pair)+'</small>','<p>현재 수량 · 마감 기준 변화율은 제공되지 않습니다.</p>'):
     card('미결제약정 변화','1시간', '<b>'+labelPct(f.oiChange1h)+'</b><small>'+ (num(f.oi)?fmt(f.oi,0)+' '+slug(pair):'')+'</small>'+oiLine,'<p>'+oiExplanation+'</p>'+(num(f.oiChange1h)?'<p class="meaning">'+interpretation.oi+'</p>':'' )))+
     card('확정 펀딩률',f.fundingTime?kst(f.fundingTime)+' 정산':'정산 자료 확인','<b>'+labelPct(f.fundingPct,5)+'</b>'+fundLine,'<p>'+fundingExplanation+'</p>'))
@@ -525,19 +526,32 @@ function modal(title,content){
   $('modal').querySelector('h2').textContent=title;html('content',content);$('modal').showModal()
 }
 $('dismiss').onclick=()=>$('modal').close()
+const fillGuide='<p>거래 한 건에는 산 사람과 판 사람이 모두 있습니다. 여기서는 어느 쪽이 상대가 부른 가격에 바로 거래했는지, 체결 수량으로 나눠 봅니다. 거래한 사람 수나 호가창에 남은 주문량은 여기서 알 수 없습니다.</p>'
+$('fillInfo').onclick=()=>{
+  const d=$('fillInfo').dataset
+  const v=d.ask===''?null:Number(d.ask),move=Number(d.move)
+  const note=!num(v)?'호가별 체결 자료를 기다리고 있습니다.':
+    v>45&&v<55?'두 호가에 체결된 수량이 비슷합니다.':
+    v>=55?(move>0?'매도호가에 바로 산 비중이 높고 같은 구간에 가격도 올랐습니다.':'매도호가에 바로 산 비중이 높아도 가격은 오르지 않았습니다.'):
+    (move<0?'매수호가에 바로 판 비중이 높고 같은 구간에 가격도 내렸습니다.':'매수호가에 바로 판 비중이 높아도 가격은 내리지 않았습니다.')
+  modal('호가별 체결 비중','<p>'+slug(pair)+' · '+d.window+' · '+time(Date.now())+' KST 기준</p>'+
+    '<h3 class="askFill">매도호가 체결 '+(num(v)?fmt(v,1)+'%':'—')+'</h3><p>사는 쪽이 파는 쪽의 가격을 받아 바로 산 수량입니다.</p>'+
+    '<h3 class="bidFill">매수호가 체결 '+(num(v)?fmt(100-v,1)+'%':'—')+'</h3><p>파는 쪽이 사는 쪽의 가격을 받아 바로 판 수량입니다.</p>'+
+    '<h3>같은 구간의 가격 변화 '+(d.move===''?'—':labelPct(move,3))+'</h3><p>'+note+'</p>'+fillGuide)
+}
 $('help').onclick=()=>modal('지표 읽기',
   '<h3>종합 관점과 개별 봉 해석</h3><p>종합은 1시간과 4시간 종가의 20선 위아래로 정하고 15분으로 반등·조정을 구분합니다. 상단의 SMA 20 또는 EMA 20을 누르면 기준을 볼 수 있습니다. 다음 봉의 20선 변화를 반영하므로 지금 표시된 이평값과 다를 수 있습니다. 차트 옆 돌파·이탈 무효는 직전 20봉 고저를 기준으로 합니다. 이평선 기준의 강세·약세 해제는 상단과 같은 다음 봉의 20선을 씁니다.</p>'+
-  '<p>이평 이격을 ATR 14로 나눠 0.25배 이내를 근접, 2배 이상을 큰 이격으로 표시합니다. 주도 체결량 해석에서는 매수 비중이 55% 이상이면 매수 우위, 45% 이하면 매도 우위로 봅니다. 이 구분은 화면 해석용 기준입니다.</p>'+
+  '<p>이평 이격을 ATR 14로 나눠 0.25배 이내를 근접, 2배 이상을 큰 이격으로 표시합니다. 호가별 체결 비중은 어느 한쪽이 55% 이상일 때 그 가격에 체결이 몰렸다고 표시합니다.</p>'+
   '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
   '<h3>직전 20봉의 경계</h3><p>선택한 봉을 제외한 직전 20봉의 최고가와 최저가입니다. 종가가 범위 밖에서 끝나야 돌파나 이탈로 표시합니다. 꼬리만 경계를 넘고 돌아온 경우는 따로 표시합니다. 차트 위 지표 이름을 누르면 각 선을 숨기거나 켤 수 있습니다.</p>'+
   '<h3>EMA와 VWAP</h3><p>이동평균이 20봉 &gt; 60봉 &gt; 120봉 &gt; 240봉이면 정배열, 반대는 역배열입니다. VWAP은 매일 한국시간 09시부터 선택한 주기의 고가·저가·종가 평균을 거래량으로 가중한 가격입니다. 이격 막대는 중앙이 VWAP이고 양 끝이 ±2%입니다. 범위를 넘으면 끝에 표시합니다.</p>'+
   '<h3>이격과 다이버전스</h3><p>이격률은 (종가 ÷ 이평 − 1) × 100입니다. 이격 막대 네 개는 같은 축을 씁니다. 이평선 간 이격은 (짧은 이평 ÷ 긴 이평 − 1) × 100이며 직전 봉과 비교해 확대·축소를 표시합니다. 차트 끝 점선과 진행 RSI, 진행 이격은 지금 가격으로 봉이 마감된다고 가정한 값입니다. 마감봉 관점과 다이버전스는 확정된 봉만 사용합니다. 단순평균인 SMA와 최근 값에 가중치를 주는 EMA를 선택할 수 있습니다. RSI 14와 가격의 저점 또는 고점이 반대로 움직이면 다이버전스를 표시합니다. 좌우 두 봉씩 마감한 가격 변곡점만 비교하고 간격은 4~40봉입니다. 확정 후 10봉까지 유지하며 두 번째 저점·고점이 종가로 깨지면 해제합니다.</p><h3>RSI와 상대 거래량</h3><p>RSI 14는 최근 상승·하락 폭을 0~100으로 비교합니다. 막대의 선은 30·50·70이고 높은 값만으로 반전을 판단하기 어렵습니다. 상대 거래량은 직전 20봉 평균 대비 배수입니다. 막대 중앙은 1배, 오른쪽 끝은 2배 이상입니다. ATR 14는 가격이 움직인 폭을 나타냅니다.</p>'+
-  '<h3>체결과 수급</h3><p>매수 주도 비중은 전체 거래량 중 매수자가 먼저 매도 호가를 받아 체결한 수량의 비율입니다. 중앙이 50%입니다. 미결제약정은 같은 시각의 계약 수량을 1시간 전과 비교합니다. 증가만으로 어느 쪽이 늘었는지는 구별할 수 없습니다. 확정 펀딩률은 마감 이전 또는 해당 시각의 최근 8시간 이내 정산 자료입니다.</p>'+
-  '<h3>최근 체결과 주도 비중</h3><p>차트 위 작은 선은 이 탭에서 수신한 최근 최대 60초의 체결가입니다. 수신한 구간만 그리고, 9초 넘게 체결이 들어오지 않으면 새로 집계합니다. 매수 주도는 관측 체결량 중 매수자가 호가를 받아 체결한 수량 비중입니다. 호가 잔량이나 전체 시장의 비율이 아닙니다. 매도 주도 비중은 나머지입니다.</p>'+
+  '<h3>호가별 체결 비중</h3><p>매도호가 체결은 파는 쪽이 부른 값에 바로 산 수량, 매수호가 체결은 사는 쪽이 부른 값에 바로 판 수량입니다. 각 수량을 같은 구간의 전체 체결량으로 나눕니다.</p>'+fillGuide+'<h3>선물 수급</h3><p>미결제약정은 같은 시각의 계약 수량을 1시간 전과 비교합니다. 증가만으로 어느 쪽이 늘었는지는 구별할 수 없습니다. 확정 펀딩률은 마감 이전 또는 해당 시각의 최근 8시간 이내 정산 자료입니다.</p>'+
+  '<h3>최근 체결과 마감 봉</h3><p>차트 위 작은 선은 이 탭에서 수신한 최근 최대 60초의 체결가입니다. 수신한 구간만 그리고, 9초 넘게 체결이 들어오지 않으면 새로 집계합니다. 차트 위 비율은 이 구간의 체결량 기준이고, 봉 해석과 선물 수급 카드는 직전 마감 봉 기준입니다.</p>'+
   '<h3>오늘의 기준선</h3><p>한국시간 09시에 하루를 나눕니다. 전일 고가와 저가는 직전 하루의 마감된 15분봉 96개에서 구하고, 당일 시가는 첫 봉의 시가입니다. 가장 가까운 가격을 강조하고, 각 가격까지의 거리와 선택한 시간봉의 ATR 14 대비 거리를 표시합니다. 기준선을 눌러 알림을 설정할 수 있습니다.</p>'+
   '<h3>거래량 흐름</h3><p>거래량 PVO는 (거래량 EMA 12 ÷ 거래량 EMA 26 − 1) × 100입니다. 양수는 단기 거래량이 더 많다는 뜻입니다. 가격의 방향과는 별개입니다.</p>'+
   '<h3>참고한 공개 프로젝트</h3><p class="sourceLinks"><a href="https://github.com/joshyattridge/smart-money-concepts" target="_blank" rel="noopener noreferrer">Smart Money Concepts · 전일 고저</a><a href="https://github.com/mehmeterenyasar/tradingview-key-levels-indicator" target="_blank" rel="noopener noreferrer">Key Levels · 기준선 표시</a><a href="https://github.com/Kepani/vwap-liquidity-indicator" target="_blank" rel="noopener noreferrer">VWAP Liquidity Sweep · 이탈 후 복귀</a><a href="https://github.com/bukosabino/ta" target="_blank" rel="noopener noreferrer">ta · 거래량 PVO</a></p>'+
-  '<h3>데이터 범위</h3><p>OKX 또는 바이낸스의 USDT 무기한 선물 공개 자료입니다. 종목과 시간대를 바꿔도 선택한 거래소를 유지합니다. OKX의 주도 체결량은 집계된 매수·매도량 합계가 마감 거래량과 일치할 때 표시합니다. 저장본은 OKX 자료입니다. 이 데모는 브라우저에서 거래소로 직접 연결합니다. OKX의 과거 수급은 브라우저 조회가 제한되어 실시간 화면에 현재 미결제약정과 시각을 따로 표시합니다. 복기에 현재 수치는 포함되지 않습니다. 스트리밍은 거래소에서 새 체결과 캔들이 올 때마다 갱신합니다. 연결이 끊기면 주기 조회로 전환합니다. 연결 지연 시 마지막 확인 자료를 유지합니다. 보조 자료가 없거나 계산 기간이 짧으면 해당 값이 비어 있습니다. 관점은 공개 시세에 조건을 적용한 가설입니다. 현재 봉의 종가와 20선 기울기, 상위 시간대, 거래량과 수급, 확정 다이버전스를 종합합니다. 기준 가격은 해당 마감 시점에 고정합니다.</p>')
+  '<h3>데이터 범위</h3><p>OKX 또는 바이낸스의 USDT 무기한 선물 공개 자료입니다. 종목과 시간대를 바꿔도 선택한 거래소를 유지합니다. OKX의 호가별 체결 비중은 두 호가의 체결량 합계가 마감 거래량과 일치할 때 표시합니다. 저장본은 OKX 자료입니다. 이 데모는 브라우저에서 거래소로 직접 연결합니다. OKX의 과거 수급은 브라우저 조회가 제한되어 실시간 화면에 현재 미결제약정과 시각을 따로 표시합니다. 복기에 현재 수치는 포함되지 않습니다. 스트리밍은 거래소에서 새 체결과 캔들이 올 때마다 갱신합니다. 연결이 끊기면 주기 조회로 전환합니다. 연결 지연 시 마지막 확인 자료를 유지합니다. 보조 자료가 없거나 계산 기간이 짧으면 해당 값이 비어 있습니다. 관점은 공개 시세에 조건을 적용한 가설입니다. 현재 봉의 종가와 20선 기울기, 상위 시간대, 거래량과 수급, 확정 다이버전스를 종합합니다. 기준 가격은 해당 마감 시점에 고정합니다.</p>')
 $('json').onclick=()=>{
   const packets=mapSymbols(s=>Object.fromEntries(frames.map(m=>{
     const a=series[s][m],b=a[endIndex(a,anchor)]

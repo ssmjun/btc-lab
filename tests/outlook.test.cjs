@@ -58,7 +58,7 @@ test('Breakout invalidation stays at the prior boundary, weak volume and opposin
   assert.match(up.invalidate,/820 이하/)
   const down = read({15:set(history(-1),{close:170,low:169,buyPct:80})},15)
   assert.match(down.title,/저점 이탈/)
-  assert.match(down.counter,/매수.*80.0%/)
+  assert.match(down.counter,/매도호가에 바로 산.*80.0%/)
   assert.match(down.invalidate,/180 이상/)
 })
 

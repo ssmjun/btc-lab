@@ -77,7 +77,7 @@ const IndicatorChart = (() => {
     }
     if (!inProgress) {
       if (numeric(bar.rsi)) rows.push('RSI 14   ' + bar.rsi.toFixed(1))
-      if (numeric(bar.buyPct)) rows.push('매수 주도 체결   ' + bar.buyPct.toFixed(1) + '%')
+      if (numeric(bar.buyPct)) rows.push('매도호가 체결   ' + bar.buyPct.toFixed(1) + '%')
       for (const [key] of indicators) {
         if (numeric(bar[key])) rows.push(key.toUpperCase() + '   ' + price(bar[key]))
       }

@@ -78,7 +78,7 @@ const Intraday=(()=>{
     add('volume',filtered?'거래량 2배':'거래량 1.1배',v,'>=',(filtered?2:1.1)*avgVolume,'btc');
    }
    if(tf==='15m'&&filtered)add('volume','거래량 1.5배',v,'>=',1.5*avgVolume,'btc');
-   add('flow',long?'매수 체결 우위':'매도 체결 우위',flow,beyond,filtered?side*5:tf==='1h'?side*2:0,'pct');
+   add('flow','호가별 체결량 차이',flow,beyond,filtered?side*5:tf==='1h'?side*2:0,'pct');
    add('atr','직전 변동폭 비율',atrPct,'>=',requiredATR,'pct');
    const count=checks.filter(t=>t.ok).length;
    return {side,count,checks,ready:count===checks.length};
