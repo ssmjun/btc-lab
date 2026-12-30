@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0e13">
-<title>80불 넘으면 최혁준한테 연락해야함 · BTC Note</title>
+<title>BTC Note · BTC·ETH·SOL 실시간 시장 지표</title>
 <script>
 if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|journal)$/.test(location.hash))
   location.replace('research.html'+location.search+location.hash)
@@ -21,7 +21,10 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
 <main class="wrap">
  <div class="row line">
   <div class="row source"><div class="venueControl"><select id="venue" aria-label="선물 거래소"><option value="okx">OKX 무기한</option><option value="binance">바이낸스 무기한</option></select></div><button id="state" title="데이터 수신 내역"></button><span class="muted" id="stamp"></span></div>
-  <h1 class="solTitle"><span aria-hidden="true">SOL</span>80불 넘으면 최혁준한테 연락해야함</h1>
+  <div class="solTitle" id="solReminder" hidden>
+   <h1><span aria-hidden="true">SOL</span><strong id="solMessage">80불 넘으면 최혁준한테 연락해야함</strong></h1>
+   <b id="solDistance"></b>
+  </div>
   <div class="seg end" id="mode"><button id="saved">저장본</button><button id="live">실시간</button></div>
  </div>
  <div class="warn" id="notice" hidden></div>
@@ -102,6 +105,6 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
  <footer class="row"><span><b id="origin">OKX USDT 무기한</b> · 한국시간 · 진행 봉과 마감 봉 구분</span><a href="research.html#liq">BTC 청산맵</a><a href="research.html#chain">온체인</a><a href="research.html#chart">기존 BTC 분석</a></footer>
 </main>
 <dialog id="modal"><div class="row dialogTitle"><h2></h2><button data-i="x" class="sq end" id="dismiss" aria-label="닫기"></button></div><div id="content"></div></dialog>
-<script src="observation.js"></script><script src="tape.js"></script><script src="flow.js"></script><script src="stream.js"></script><script src="okx.js"></script><script src="wire.js"></script><script src="context.js"></script><script src="indicators.js"></script><script src="indicator-chart.js"></script><script src="outlook.js"></script><script src="timeframes.js"></script><script src="insights.js"></script><script src="deep.js"></script><script src="longbars.js"></script><script src="exploration.js"></script><script src="reading.js"></script><script src="validation.js"></script><script src="overview.js"></script>
+<script src="observation.js"></script><script src="tape.js"></script><script src="flow.js"></script><script src="stream.js"></script><script src="okx.js"></script><script src="wire.js"></script><script src="context.js"></script><script src="indicators.js"></script><script src="indicator-chart.js"></script><script src="outlook.js"></script><script src="timeframes.js"></script><script src="insights.js"></script><script src="deep.js"></script><script src="longbars.js"></script><script src="exploration.js"></script><script src="reading.js"></script><script src="validation.js"></script><script src="sol-reminder.js"></script><script src="overview.js"></script>
 </body>
 </html>

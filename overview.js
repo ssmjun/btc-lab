@@ -293,7 +293,21 @@ function trend(b){
  if(a[0]<a[1]&&a[1]<a[2]&&a[2]<a[3])return '역배열'
  return '혼조'
 }
+const standardTitle=document.title
+const solHeading=$('solMessage').textContent
+function updateReminder(value){
+ const banner=$('solReminder'),distance=$('solDistance')
+ const mode=cutoff?'replay':!liveWanted?'saved':fresh()?'live':'waiting'
+ const hint=solReminder(pair,value,mode)
+ if(banner.hidden!==!hint)banner.hidden=!hint
+ const message=hint?.text||''
+ if(distance.textContent!==message)distance.textContent=message
+ if(hint&&distance.dataset.kind!==hint.kind)distance.dataset.kind=hint.kind
+ const title=hint?(hint.short?hint.short+' · ':'')+solHeading+' · BTC Note':standardTitle
+ if(document.title!==title)document.title=title
+}
 function status(){
+ updateReminder(mark())
  const push=streaming(),live=mark()!=null,closing=settling()
  const synced=aligned(pair,minutes)&&aligned(pair,15)
  $('venue').value=liveWanted?selected:base.venue
@@ -749,6 +763,7 @@ function repaint(){
  if(modeKey!==viewKey()){paint();return}
  const b=liveBar(),projected=provisional(),value=mark()
  drawTape()
+ if(pair==='SOLUSDT')updateReminder(value)
  if(value==null)return
  liveLevels();ruleStatus()
  for(const s of symbols){
@@ -797,6 +812,7 @@ function acceptClose(run){
 function startFeed(run){
  feed=MarketWire.listen(selected,event=>{
    if(run!==epoch)return
+   if(document.hidden&&event.s===pair&&pair==='SOLUSDT')updateReminder(mark())
    if(event.done)acceptClose(run)
    else if(flowAt!==latest()&&event.s===pair&&base.venue===selected&&aligned(pair,15))scheduleFlow(run)
    if(alertData&&(event.s===alertData.symbol||event.done))checkAlert()
@@ -911,6 +927,7 @@ setInterval(()=>{
  if(liveWanted&&!acceptClose(epoch)&&modeKey!==viewKey())paint()
  else clock()
  if(liveWanted&&!cutoff)drawTape()
+ if(pair==='SOLUSDT')updateReminder(mark())
 },1000)
 setInterval(syncLong,15000)
 function navigation(){

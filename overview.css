@@ -333,7 +333,13 @@ form label{display:block;font-size:.92rem;color:#afbdd0;margin:12px 0}form input
 
 /* Keep the ticker row and the SOL reminder legible on narrow screens. */
 .venueControl{font-size:1rem;font-weight:630;letter-spacing:-.02em}
-.solTitle{display:flex;align-items:center;justify-content:center;gap:9px;flex:1;font-size:1.06rem;line-height:1.5;letter-spacing:-.02em;color:#f5f7fa;word-break:keep-all}
+.solTitle[hidden]{display:none}
+.solTitle{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:9px;flex:1;font-size:1.06rem;line-height:1.5;letter-spacing:-.02em;color:#f5f7fa;word-break:keep-all}
+.solTitle h1{display:flex;align-items:center;gap:8px;font:inherit}
+.solTitle strong{font-weight:650}
+#solDistance{border-left:1px solid #394858;padding-left:12px;margin-left:3px;color:#ffbf63;font-size:.94rem;line-height:1.4;font-weight:650;font-variant-numeric:tabular-nums}
+#solDistance[data-kind="over"]{color:#63e4bd}
+#solDistance[data-kind="paused"],#solDistance[data-kind="waiting"]{color:#adbbca;font-weight:500}
 .solTitle span{font-size:.72rem;font-weight:750;letter-spacing:.05em;color:#91eccf;background:#15302d;border:1px solid #22564b;border-radius:5px;padding:1px 6px}
 .topbar .timing{flex:0 0 clamp(316px,26vw,420px)}
 .topbar .pair{padding:12px;gap:8px}
@@ -352,9 +358,11 @@ form label{display:block;font-size:.92rem;color:#afbdd0;margin:12px 0}form input
  .topbar .rate small{display:inline}
  .topbar .timing{flex-basis:254px;flex-wrap:wrap}
 }
-@media(max-width:870px){
+@media(max-width:1040px){
  .line:has(.solTitle){flex-wrap:wrap;row-gap:6px}
  .solTitle{order:-1;flex-basis:100%;justify-content:flex-start;font-size:1rem}
+}
+@media(max-width:870px){
  .topbar .timing{flex-basis:215px}
 }
 @media(max-width:730px){.topbar .timing{flex-basis:auto}}
@@ -365,4 +373,9 @@ form label{display:block;font-size:.92rem;color:#afbdd0;margin:12px 0}form input
  .topbar .pair .rate{font-size:.76rem}
  .solTitle{font-size:clamp(.86rem,4vw,1rem)}
  .topbar .timing{padding:6px 9px;gap:4px}
+}
+
+@media(max-width:620px){
+ .solTitle{flex-direction:column;align-items:flex-start;gap:3px;padding:4px 0}
+ #solDistance{margin:0;padding:0;border:0;font-size:.88rem}
 }
