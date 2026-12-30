@@ -1,0 +1,715 @@
+'use strict'
+;(()=>{
+const $=id=>document.getElementById(id), $$=q=>Array.from(document.querySelectorAll(q)), html=(id,s)=>{$(id).innerHTML=s}
+const icons={info:'M12 11v6 M12 7v.5 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',tune:'M3 7h4m5 0h9M3 17h10m5 0h3M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',code:'M8 6l-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',x:'M5 5l14 14M5 19L19 5',save:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'}
+const icon=name=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[name]+'"/></svg>'
+$$('[data-i]').forEach(e=>e.innerHTML=icon(e.dataset.i))
+const slug=s=>s.slice(0,-4)
+const badges={
+BTC:['#f7931a','<path fill-rule="evenodd" transform="rotate(12 16 16)" d="M7 6h5V2h2v4h3V2h2v4.2c4 .5 6 2.1 6 5 0 2-.9 3.5-3.1 4.3 2.8.6 4.2 2.5 4.2 4.9 0 3.9-3.2 5.4-7.1 5.6v4h-2v-4h-3v4h-2v-4H7v-3h2c1 0 1.3-.4 1.3-1.4V10.4C10.3 9.5 9.8 9 9 9H7zm7 3v5.4c3.8 0 6-.5 6-2.7S17.8 9 14 9zm0 8v6c4.1 0 7-.5 7-3s-2.9-3-7-3z"/>'],
+ETH:['#607ce9','<path d="M16 3 8 16l8 4 8-4zM8 18l8 11 8-11-8 4z"/><path fill="#99adfb" d="M16 3v17l8-4zm0 19v7l8-11z"/>'],
+
+}
+function coin(s){const [bg,mark]=badges[slug(s)];return '<svg class="coin" viewBox="0 0 32 32" fill="white"><circle cx="16" cy="16" r="16" fill="'+bg+'"/>'+mark+'</svg>'}
+const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—'
+const sign=n=>n>0?'+':'',tone=n=>n>0?'up':n<0?'down':'dim',pct=(n,d=2)=>sign(n)+fmt(n,d)+'%'
+const kst=(ms,year=false)=>new Date(ms+32400000).toISOString().slice(year?0:5,16).replace('T',' ').replaceAll('-','.')
+const dec={BTC:1,ETH:2}
+const price=(n,s=pair)=>fmt(n,dec[slug(s)])
+function spark(a,c,id,large=false){
+  const w=large?1100:86,h=large?165:30,lo=Math.min(...a),hi=Math.max(...a)
+  const points=a.map((v,i)=>(i*w/Math.max(1,a.length-1)).toFixed(2)+','+(3+(h-6)*(hi-v)/(hi-lo||1)).toFixed(2)).join(' ')
+  return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="'+id+'" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="'+c+'" stop-opacity=".23"/><stop offset="100%" stop-color="'+c+'" stop-opacity="0"/></linearGradient></defs><polygon points="0,'+h+' '+points+' '+w+','+h+'" fill="url(#'+id+')"/><polyline vector-effect="non-scaling-stroke" points="'+points+'" fill="none" stroke="'+c+'" stroke-width="'+(large?2.1:1.45)+'" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+}
+const {symbols,frames,grid}=Stream,names={15:'15분',60:'1시간',240:'4시간'}
+const num=Number.isFinite, STEP=900000, periods=[20,60,120,240]
+const palette=['#ffb752','#72a8ff','#be98fc','#f472b6']
+const overlays=[...periods.map((n,i)=>['ma'+n,'MA '+n,palette[i]]),['vwap','VWAP','#5bd7e9'],['range','20봉 범위','#afc3da'],['volume','거래량','#9eb3c7'],['rsi','RSI','#d2b1ff'],['divergence','다이버전스','#88cabd']]
+const visible=new Set(overlays.map(l=>l[0]).filter(k=>k!=='vwap'))
+const spans=[24,48,72,96,144,192,288]
+const mapSymbols=fn=>Object.fromEntries(symbols.map(s=>[s,fn(s)]))
+const diff=(a,b)=>num(a)&&num(b)&&b>0?(a/b-1)*100:null
+const labelPct=(n,d=2)=>num(n)?pct(n,d):'—'
+const multiple=n=>num(n)?fmt(n)+'배':'—'
+const ceiling=(v,min=0,max=100)=>Math.min(max,Math.max(min,v))
+const green='#38d5ac',red='#ff7385',blue='#7fafff',amber='#ffb752'
+const byTone=n=>n>0?green:n<0?red:'#b4c0cf'
+let pair='BTCUSDT',minutes=15,zoom=window.innerWidth<600?1:3,cutoff=null,series,flows={},source='saved',liveWanted=false,notice='',epoch=0
+let view,anchor,inflight={},base,runTimer,flowTimer,flowAt=0,updated=0,failed=false,transport='',type='sma',alertData=null
+try{const pref=JSON.parse(localStorage.getItem('note.view.v4'));if(pref){if(symbols.includes(pref.pair))pair=pref.pair;if(frames.includes(pref.minutes))minutes=pref.minutes;if(pref.type==='ema')type='ema';if(Array.isArray(pref.visible)){visible.clear();pref.visible.forEach(k=>visible.add(k))}}}catch{}
+function remember(){try{localStorage.setItem('note.view.v4',JSON.stringify({pair,minutes,type,visible:[...visible]}))}catch{}}
+const venueName={okx:'OKX',binance:'바이낸스'}
+let selected='okx',flowPending=false,levels=[],preferredVenue='binance'
+const latest=()=>series[pair][15].at(-1).closeTime
+const endIndex=(a,t)=>a.findLastIndex(b=>b.closeTime<=t)
+const current=()=>view[minutes].at(-1)
+const firstIndex=()=>series[pair][minutes].findIndex(b=>b.closeTime>=series[pair][15][240].closeTime)
+const time=t=>new Date(t+32400000).toISOString().slice(11,19)
+let feed=null,repaintTimer,flushed=0,modeKey='',lastRead=0
+const restFresh=()=>liveWanted&&selected===base.venue&&source==='live'&&Date.now()-updated<24000
+const quoteFor=(s=pair)=>liveWanted&&feed?.venue===selected?feed.quote(s):null
+const streaming=(s=pair)=>!!quoteFor(s)
+const fresh=()=>liveWanted&&base.venue===selected&&(streaming()||restFresh())
+const aligned=(s,m)=>base.venue===selected&&series[s][m].at(-1).closeTime===Stream.boundary(Date.now(),m)
+function liveBar(s=pair,m=minutes){
+ if(cutoff||!liveWanted||!aligned(s,m))return null
+ const b=base.active[s][m]
+ const push=feed?.active(s,m,b)
+ if(push)return push
+ if(!restFresh()||!b||b.closeTime<=Date.now())return null
+ const fast=base.active[s][15]
+ if(m===15||!fast||fast.closeTime<=Date.now())return b
+ return {...b,close:fast.close,high:Math.max(b.high,fast.close),low:Math.min(b.low,fast.close)}
+}
+function mark(s=pair,m=minutes){
+ if(cutoff||!liveWanted||base.venue!==selected)return null
+ return quoteFor(s)?.price??liveBar(s,m)?.close??null
+}
+function provisional(){
+ const live=liveBar(),b=current()
+ if(!live||live.time!==b.closeTime)return null
+ const a=view[minutes]
+ const values={close:live.close}
+ for(const n of periods){
+  const old=b['ma'+n]
+  if(!num(old)||a.length<n)continue
+  const ma=type==='sma'?old+(live.close-a.at(-n).close)/n:old+(live.close-old)*2/(n+1)
+  values['ma'+n]=ma;values['gap'+n]=diff(live.close,ma)
+ }
+ return values
+}
+function processData(next,reset){
+ const old=base
+ const computed=grid((s,m)=>!reset&&old?.bars[s][m]===next.bars[s][m]?series[s][m]:Indicators.native(next.bars[s][m],m,{type}))
+ series=computed;base=next
+ if(base.venue==='okx')attachFlow()
+ if(cutoff&&(cutoff>latest()||cutoff<series[pair][15][240].closeTime))cutoff=null
+}
+function attachFlow(){
+ for(const s of symbols)for(const m of frames)series[s][m]=OKX.attach(series[s][m],flows[s])
+}
+let session=null,landmarks=[],chartLevels=false,tapeDrawn=0
+try{chartLevels=localStorage.getItem('note.dayLevels')==='1'}catch{}
+function drawTape(force=false){
+ const now=Date.now(),data=liveWanted&&!cutoff&&base.venue===selected?feed?.tapes[pair]?.read(now):null
+ $('ticker').hidden=!data
+ if(!data||!force&&now-tapeDrawn<175)return
+ tapeDrawn=now
+ const prices=data.points.map(p=>p[1])
+ const lo=Math.min(...prices),hi=Math.max(...prices)
+ const y=v=>hi===lo?19:34-30*(v-lo)/(hi-lo)
+ const left=now-60000
+ const x=t=>Math.max(2,Math.min(318,2+316*(t-left)/60000))
+ const path=data.points.map(([t,v],i)=>(i?'L':'M')+x(t).toFixed(1)+' '+y(v).toFixed(1)).join('')
+ const change=diff(data.last,data.first),color=byTone(change)
+ $('tickLine').setAttribute('d',path)
+ $('tickShade').setAttribute('d',path+'L'+x(data.points.at(-1)[0])+' 38L'+x(data.points[0][0])+' 38Z')
+ $('mini').style.color=color
+ $('tickDot').style.left=x(data.points.at(-1)[0])/3.2+'%'
+ $('tickDot').style.top=y(data.last)/0.38+'%'
+ $('tickAge').textContent=data.elapsed?'최근 '+data.elapsed+'초':'체결 수신 중'
+ $('tickMove').textContent=labelPct(change,3)
+ $('tickMove').style.color=color
+ $('pressure').textContent=num(data.buyPct)?fmt(data.buyPct,1)+'%':'—'
+ $('pressure').style.color=num(data.buyPct)?byTone(data.buyPct-50):'#abb5c6'
+ document.querySelector('.split i').style.width=(data.buyPct??0)+'%'
+ document.querySelector('.split').hidden=!num(data.buyPct)
+}
+function prepareLevels(){
+ const ctx=MarketContext.read(view[15],view[minutes],minutes)
+ // Use the active UTC session even if the newest 4h close belongs to yesterday.
+ // Only the open of a running candle is known at its first trade.
+ const day=86400000,edge=Math.floor(anchor/day)*day
+ const last=current()
+ if(last.time<edge){
+   const closed=view[15].at(-1)
+   if(closed.time>=edge){
+     const today=MarketContext.read(view[15],view[15],15)
+     Object.assign(ctx,{open:today.open,high:today.high,low:today.low,event:null})
+   }else{
+     const group=view[15].slice(-96)
+     if(group.length===96&&group[0].time===edge-day&&closed.closeTime===edge){
+       const bar=liveBar(pair,15)
+       Object.assign(ctx,{open:bar?.time===edge?bar.open:null,high:Math.max(...group.map(b=>b.high)),low:Math.min(...group.map(b=>b.low)),event:null})
+     }
+   }
+ }
+ session=ctx
+ landmarks=[['전일 고가',ctx.high,'#72b6ff'],['당일 시가',ctx.open,'#ffcb82'],['전일 저가',ctx.low,'#baa2fb']]
+}
+function liveLevels(){
+ const value=mark()??current().close,atr=session.atr
+ const gap=landmarks.map(l=>num(l[1])?Math.abs(l[1]-value):Infinity)
+ const nearest=Math.min(...gap)
+ const live=liveBar(),enabled=!!live
+ let tag=''
+ if(live&&num(session.high)&&num(session.low)){
+   if(value>session.high)tag='전일 고가 위 · 마감 전'
+   else if(value<session.low)tag='전일 저가 아래 · 마감 전'
+   else if(live.high>session.high)tag='전일 고가 돌파 후 복귀 · 마감 전'
+   else if(live.low<session.low)tag='전일 저가 이탈 후 회복 · 마감 전'
+ }
+ $('sessionAlert').textContent=tag
+ $('sessionAlert').hidden=!tag
+ landmarks.forEach(([name,target],i)=>{
+   const item=$('level'+i)
+   if(!item)return
+   const v=diff(target,value)
+   const pc=item.querySelector('.levelPercent')
+   pc.textContent=labelPct(v)
+   pc.className='levelPercent '+tone(v)
+   item.querySelector('.atrDist').textContent=atr&&num(target)?fmt(gap[i]/atr,2)+' ATR':'—'
+   item.classList.toggle('near',gap[i]===nearest&&num(target))
+   item.disabled=!enabled||!num(target)
+   item.title=enabled?'가격 알림 설정 · '+name:'해당 시점의 기준 가격'
+ })
+}
+function dayView(){
+ const b=current(),s=session
+ $('showSession').setAttribute('aria-pressed',String(chartLevels))
+ $('showSession').textContent=chartLevels?'차트에서 숨기기':'차트에 표시'
+ $('levelTime').textContent=kst(anchor).slice(0,5)+' · 09시 기준 · '+(mark()?'현재가':'종가')+' 대비'
+ html('keyLevels',landmarks.map(([name,v,color],i)=>'<button class="level" id="level'+i+'" data-level="'+i+'"><span><i style="background:'+color+'"></i>'+name+'</span><b>'+price(v)+'</b><span class="levelPercent"></span><span class="atrDist"></span></button>').join(''))
+ liveLevels()
+ const v=s.pvo,r=b.relativeVolume,sgn=num(s.pvoPrev)?v-s.pvoPrev:0
+ const seriesName=names[minutes]+'봉'
+ const today=b.time>=Math.floor(anchor/86400000)*86400000
+ const position=!today?'새 거래일 첫 '+seriesName+' 마감 대기':!num(s.high)||!num(s.low)?'전일 범위 확인 중':b.close>s.high?'전일 고가 위에서 마감':b.close<s.low?'전일 저가 아래에서 마감':num(s.open)?b.close>s.open?'전일 범위 안 · 시가 위 마감':b.close<s.open?'전일 범위 안 · 시가 아래 마감':'시가에서 마감':'전일 범위 안에서 마감'
+ $('sessionView').textContent=s.event||position
+ const vwap=num(b.vwap)?'VWAP '+(b.close>b.vwap?'위':b.close<b.vwap?'아래':'부근'):''
+ const volume=num(r)?r>=1.5?'거래량이 직전 20봉 평균의 '+multiple(r)+'로 늘었습니다.':r<0.8?'거래량이 직전 20봉 평균의 '+multiple(r)+'에 그쳤습니다.':'거래량은 직전 20봉 평균의 '+multiple(r)+'입니다.':''
+ const slope=!num(v)?'':v===0?'두 거래량 평균이 같습니다.':v>0?'단기 거래량이 장기 평균보다 많습니다.':sgn>0?'단기 거래량은 장기 평균보다 적지만 격차가 줄었습니다.':'단기 거래량이 장기 평균을 밑돕니다.'
+ $('sessionWhy').textContent=seriesName+'이 '+(vwap?vwap+'에서 ':'')+'마감했습니다. '+volume+' '+slope
+ $('volState').textContent=kst(b.closeTime)+' 마감'
+ html('contextStats','<span>ATR 14 <b>'+price(s.atr)+'</b></span><span>거래량 PVO <b>'+labelPct(v)+'</b></span><span>직전 <b>'+labelPct(s.pvoPrev)+'</b></span>')
+}
+$('keyLevels').onclick=e=>{
+ const hit=e.target.closest('[data-level]')
+ if(!hit||!liveBar())return
+ const value=landmarks[Number(hit.dataset.level)][1]
+ if(num(value))openAlert({value,op:value>=mark()?'gte':'lte'})
+}
+$('showSession').onclick=()=>{
+ chartLevels=!chartLevels
+ try{localStorage.setItem('note.dayLevels',chartLevels?'1':'0')}catch{}
+ dayView();chart()
+}
+function guides(){
+ if(!chartLevels||!session)return []
+ return landmarks.filter(l=>num(l[1])).map(([name,value,color])=>({name:name.replace('전일 ','전').replace('당일 ',''),value,color,day:true}))
+}
+
+function structure(b){
+  if(!num(b.priorHigh))return '자료 부족'
+  if(b.close>b.priorHigh)return '상단 돌파'
+  if(b.close<b.priorLow)return '하단 이탈'
+  if(b.high>b.priorHigh&&b.low<b.priorLow)return '양쪽 복귀'
+  if(b.high>b.priorHigh)return '상단 돌파 실패'
+  if(b.low<b.priorLow)return '하단 이탈 후 회복'
+  if(b.close===b.priorHigh)return '상단 마감'
+  if(b.close===b.priorLow)return '하단 마감'
+  return '범위 안'
+}
+function trend(b){
+ const a=periods.map(n=>b['ma'+n])
+ if(!a.every(num))return '자료 부족'
+ if(a[0]>a[1]&&a[1]>a[2]&&a[2]>a[3])return '정배열'
+ if(a[0]<a[1]&&a[1]<a[2]&&a[2]<a[3])return '역배열'
+ return '혼조'
+}
+function status(){
+ const push=streaming()&&base.venue===selected,live=mark()!=null
+ const synced=aligned(pair,minutes)&&aligned(pair,15)
+ $('venue').value=liveWanted?selected:base.venue
+ $('origin').textContent=venueName[base.venue]+' USDT 무기한'
+ $('saved').classList.toggle('on',!liveWanted)
+ $('live').classList.toggle('on',liveWanted&&!cutoff)
+ $('live').classList.toggle('live',live&&!cutoff)
+ $('live').textContent=cutoff?'실시간 복귀':liveWanted&&!live?(notice?'다시 연결':'연결 중'):'실시간'
+ $('state').className=!live||!push?'accent':'up'
+ $('state').textContent=cutoff?'과거 복기':!liveWanted?'저장본':push?'스트리밍':live?'주기 조회':source==='saved'?'저장본':'수신 지연'
+ $('stamp').textContent=cutoff||!live?kst(anchor,true)+' KST 마감':(push?'수신 ':transport+' · ')+time(push?feed.received[pair]:base.asOf)+' KST'
+ const msg=cutoff?'':live?(!synced||!liveBar()?'진행가 수신 중 · 마감 봉 동기화 중':push?'':'스트리밍 재연결 중 · 거래소 시세를 주기적으로 조회합니다.'):notice
+ $('notice').hidden=!msg
+ $('notice').textContent=msg
+ $('resume').hidden=!cutoff
+ $('resume').textContent=liveWanted?'복기 중 · 실시간 복귀':'복기 중 · 최신 봉으로'
+ clock()
+}
+function clock(){
+ const b=liveBar()
+ if(!b&&fresh()&&!cutoff){
+   $('tickerLabel').textContent=names[minutes]+'봉'
+   $('timer').textContent='체결 대기'
+   return
+ }
+ $('tickerLabel').textContent=b?names[minutes]+'봉 마감까지':names[minutes]+'봉 마감 시각'
+ const t=b?Math.ceil(Math.max(0,b.closeTime-Date.now())/1000):0
+ $('timer').textContent=b?[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':'):time(current().closeTime)
+}
+function marketTiles(){
+ html('markets',symbols.map(s=>{
+  const a=series[s][15],i=endIndex(a,anchor),live=mark(s,15),c=live??a[i].close
+  const change=diff(c,a[i-96]?.close)
+  const points=a.slice(i-96,i+1).filter((_,k)=>k%2===0).map(b=>b.close)
+  if(live)points.push(c)
+  return '<button class="pair '+(s===pair?'current':'')+'" data-pair="'+s+'" aria-pressed="'+(s===pair)+'"><span class="row">'+coin(s)+'<b class="sym">'+slug(s)+'</b></span><span class="digits row"><span class="pairPrice">'+price(c,s)+'</span>'+spark(points,byTone(change),'pr'+s)+'</span><span class="end rate '+tone(change)+'">'+labelPct(change)+'<small> 24h</small></span></button>'
+ }).join(''))
+}
+function distances(){
+ const b=current(),prev=view[minutes].at(-2),p=provisional()
+ const max=Math.max(0.5,...periods.map(n=>Math.abs(b['gap'+n]||0)))*1.1
+ $('maLabel').textContent=names[minutes]+'봉 · '+trend(b)+' · '+kst(b.closeTime)+' 마감'
+ $$('[data-ma]').forEach(el=>{el.classList.toggle('on',el.dataset.ma===type);el.setAttribute('aria-pressed',el.dataset.ma===type)})
+ html('distance',periods.map((n,i)=>{
+  const key='gap'+n,v=b[key],old=prev[key]
+  const drift=!num(old)||!num(v)?'—':v===old?'유지':v*old<0?(v>0?'상향 돌파':'하향 이탈'):Math.abs(v)>Math.abs(old)?'확대':'축소'
+  return '<article class="ma"><div class="row maTop"><span style="color:'+palette[i]+'">'+type.toUpperCase()+' '+n+'</span><b>'+price(b['ma'+n])+'</b></div><div class="gaps"><span>종가 이격</span><b class="'+tone(v)+'">'+labelPct(v)+'</b></div>'+rail(50+50*v/max,byTone(v),[50],50)+'<div class="now"><span>직전 '+labelPct(old)+'</span><span>'+drift+'</span></div>'+(p?'<div class="now"><span>진행 이격</span><b class="'+tone(p[key])+'">'+labelPct(p[key])+'</b></div>':'')+'</article>'
+ }).join(''))
+ html('spreads','<span>이평선 간 이격</span>'+[[20,60],[60,120],[120,240]].map(([n,m])=>{
+   const gap=diff(b['ma'+n],b['ma'+m]),before=diff(prev['ma'+n],prev['ma'+m])
+   const state=!num(gap)||!num(before)?'':gap*before<0?(gap>0?'상향 교차':'하향 교차'):Math.abs(gap)>Math.abs(before)?'확대':Math.abs(gap)<Math.abs(before)?'축소':'유지'
+   return '<div>'+n+' / '+m+' <b class="'+tone(gap)+'">'+labelPct(gap)+'</b> <span>'+state+'</span></div>'
+ }).join(''))
+}
+function emphasize(text){return text.replace(/[0-9]{1,3}(?:,[0-9]{3})+(?:[.][0-9]+)?/g,x=>'<em>'+x+'</em>')}
+function readBar(b){
+ const r=Outlook.read(view,minutes,type),dir=r.bias
+ const c=dir==='up'?'up':dir==='down'?'down':'accent'
+ const next=dir==='neutral'?['상방','하방']:['강화','무효']
+ const tag=cutoff?'복기':!liveWanted?'저장본':!aligned(pair,minutes)||!fresh()?'직전 마감':'마감'
+ $('readLabel').textContent=names[minutes]+'봉 관점 · '+tag
+ const d=b.divergence
+ html('divergence','<div class="row"><b>RSI 다이버전스</b>'+(d?'<b class="'+(d.kind==='bullish'?'up':'down')+'">'+d.label+'</b>':'<span>최근 확정 없음</span>')+'</div>'+(d?'<small>'+kst(d.confirmedAt)+' 확정 · '+d.age+'봉 전 · RSI '+fmt(d.from.rsi,1)+' → '+fmt(d.to.rsi,1)+'</small>':''))
+ levels=r.levels||[]
+ const live=liveBar()
+ const cases=[r.confirm,r.invalidate].map((text,index)=>{
+    const up=(index===0)!==(dir==='down')
+    const target=levels[index]
+    let hint=''
+    if(target&&live){
+     const limit=Number(target.value.toFixed(dec[slug(pair)]))
+     const reached=target.op==='gt'?live.close>limit:target.op==='lt'?live.close<limit:target.op==='gte'?live.close>=limit:live.close<=limit
+     hint='<button class="notify" data-threshold="'+index+'" title="이 기준으로 마감 알림 설정">'+(reached?'충족 중 · 마감 대기':'현재가에서 '+labelPct(diff(limit,live.close)))+' <span>알림 설정</span></button>'
+    }
+    return '<div class="case"><b class="'+(up?'up':'down')+'">'+next[index]+'</b><div>'+emphasize(text)+hint+'</div></div>'
+ }).join('')
+ return '<strong class="'+c+'">'+r.title+'</strong><p>'+r.why+'</p><p class="counter">'+r.counter+'</p>'+cases
+}
+function rail(value,color,refs=[],origin=0,kind=''){
+  if(!num(value))return '<div class="rail"></div>'
+  const v=ceiling(value)
+  return '<div class="rail '+kind+'"><div style="color:'+color+';left:'+Math.min(origin,v)+'%;width:'+Math.abs(v-origin)+'%"></div>'+refs.map(r=>'<i class="ref" style="left:'+r+'%"></i>').join('')+'<i class="pin" style="left:'+v+'%"></i></div>'
+}
+function row(title,info,n,track){
+  return '<div class="stat"><div class="row"><span>'+title+'<small>'+info+'</small></span><b>'+n+'</b></div>'+track+'</div>'
+}
+function readout(){
+  const b=current(),prev=view[minutes].at(-2)
+  $('readLabel').textContent=names[minutes]+'봉 해석'
+  $('readTime').textContent=kst(b.closeTime)+' 마감'
+  html('story',readBar(b))
+  const width=b.priorHigh-b.priorLow,pos=width?100*(b.close-b.priorLow)/width:50
+  html('extent','<div class="row"><b>직전 20봉 범위</b><span class="'+(pos>100?'up':pos<0?'down':'accent')+'">'+structure(b)+'</span></div>'+rail(pos,'transparent',[],0,'range')+'<div class="row ends"><span>하단 <b>'+price(b.priorLow)+'</b></span><span>상단 <b>'+price(b.priorHigh)+'</b></span></div>')
+  const v=diff(b.close,b.vwap),vol=b.relativeVolume,rsi=b.rsi,buy=b.buyPct
+  const rsiText=rsi==null?'계산 대기':rsi>=70?'70 이상':rsi<=30?'30 이하':rsi>prev.rsi?'직전보다 상승':rsi<prev.rsi?'직전보다 하락':'변화 없음'
+  const asVol=vol==null?'자료 없음':vol>1?'평균 이상':vol<1?'평균 미만':'평균 수준'
+  const volPct=vol==null?null:vol*50
+  html('measures',row('VWAP 이격',v==null?'계산 대기':v>0?'평균가 위':v<0?'평균가 아래':'평균가 일치',labelPct(v),rail(v==null?null:50+v*25,byTone(v),[50],50))+
+    row('RSI 14',rsiText,fmt(rsi,1),rail(rsi,'transparent',[30,50,70],0,'rsi'))+
+    row('상대 거래량',asVol,multiple(vol),rail(volPct,vol>=1?amber:'#889bb8',[50]))+
+    row('매수 주도 비중',buy==null?(flowPending&&!cutoff?'집계 대기':'자료 없음'):buy>50?'매수 우위':buy<50?'매도 우위':'균형',buy==null?'—':fmt(buy,1)+'%',rail(buy,byTone(buy-50),[50],50)))
+}
+function chart(){
+  const bars=view[minutes],b=bars.at(-1)
+  const live=liveBar()
+  html('quote',coin(pair)+'<h2>'+slug(pair)+'<small> / USDT</small></h2><b>'+price(mark()??b.close)+'</b><span class="basis">'+(live?'진행 중 · 직전 종가 '+price(b.close):mark()!=null?'진행가 · 이력 동기화 중':'마감 종가')+'</span>')
+  $$('[data-min]').forEach(el=>{el.classList.toggle('on',+el.dataset.min===minutes);el.setAttribute('aria-pressed',+el.dataset.min===minutes)})
+  html('legend',overlays.map(([key,label,color])=>'<button style="color:'+color+'" data-line="'+key+'" aria-pressed="'+visible.has(key)+'" class="'+(visible.has(key)?'':'off')+'"><i></i>'+label+'</button>').join(''))
+  const span=spans[zoom]
+  IndicatorChart.show({bars,span,price,visible,jump:cutoff||!liveWanted?jump:null,minutes,live,guides:guides()})
+  const min=firstIndex(),max=series[pair][minutes].length-1,i=bars.length-1
+  $('cursor').min=min;$('cursor').max=max;$('cursor').value=i
+  $('cursor').setAttribute('aria-valuetext',kst(b.closeTime,true)+' 마감')
+  $('prev').disabled=i<=min;$('next').disabled=i>=max;$('latest').disabled=cutoff===null&&i<=min
+  $('latest').textContent=cutoff?'최신 봉':'복기'
+  $('latest').title=cutoff?'최신 봉으로 돌아가기':'직전 마감봉에서 복기 시작'
+  $('minus').disabled=zoom===spans.length-1||span>=bars.length
+  $('plus').disabled=zoom===0
+  $('when').textContent=kst(b.closeTime)+' 마감'
+}
+function compare(){
+  const states=frames.map(m=>trend(view[m].at(-1)))
+  const unanimous=states.every(s=>s===states[0])
+  $('alignment').textContent=unanimous?'세 주기 모두 '+states[0]:states.includes('표본 부족')?'일부 EMA 계산 대기':states.includes('정배열')&&states.includes('역배열')?'상승·하락 배열 공존':'주기별 배열이 다름'
+  const cols=['시간봉','종가','이평 배열','20선 이격','RSI 14','상대 거래량','20봉 범위','다이버전스']
+  html('matrix','<div class="matrix-row headings">'+cols.map(label=>'<span>'+label+'</span>').join('')+'</div>'+frames.map((m,i)=>{
+    const b=view[m].at(-1),v=b.gap20,a=states[i]
+    const sides=[0,0,a==='정배열'?1:a==='역배열'?-1:0,v,0,0,b.close>b.priorHigh?1:b.close<b.priorLow?-1:0,b.divergence?(b.divergence.kind==="bullish"?1:-1):0]
+    const values=['<b>'+names[m]+'</b><small>'+kst(b.closeTime).slice(-5)+'</small>',price(b.close),a,labelPct(v),fmt(b.rsi,1),multiple(b.relativeVolume),structure(b),b.divergence?(b.divergence.kind==="bullish"?"상승":"하락"):"없음"]
+    return '<button data-frame="'+m+'" class="matrix-row '+(minutes===m?'current':'')+'" aria-pressed="'+(minutes===m)+'">'+values.map((text,j)=>'<span class="'+(sides[j]?tone(sides[j]):'')+'">'+(j?'<span class="k">'+cols[j]+'</span>':'')+text+'</span>').join('')+'</button>'
+  }).join(''))
+}
+function drawFlow(){
+  const b=current(),t=b.closeTime,buy=b.buyPct
+  const a=flows[pair],f=Flow.read(a,t)
+  const previous=view[15].findLast(v=>v.closeTime===t-3600000)
+  const chg=diff(b.close,previous?.close)
+  const oi=(a?.oi||[]).filter(([x])=>x<=t&&x>t-86400000)
+  const values=(a?.funding||[]).filter(([x])=>x<=t).slice(-12)
+  const wait=(inflight[pair]||flowPending)&&!cutoff?'거래소 집계 대기 중':'해당 마감 자료 없음'
+  $('flowTime').textContent=slug(pair)+' · '+kst(t)+' 마감'
+  const oiLine=num(f.oi)&&oi.length===96?spark(oi.map(x=>x[1]),blue,'oiSpark'):''
+  const fundLine=num(f.fundingPct)&&values.length>1?spark(values.map(x=>x[1]),amber,'fundSpark'):''
+  const oiExplanation=num(f.oiChange1h)?'1시간 동안 가격 '+labelPct(chg)+', 미결제약정 '+labelPct(f.oiChange1h)+'입니다.':wait
+  const fundingExplanation=f.fundingPct===null?wait:f.fundingPct>0?'이번 정산에서는 롱이 숏에 지급했습니다.':f.fundingPct<0?'이번 정산에서는 숏이 롱에 지급했습니다.':'이번 정산의 펀딩비는 0입니다.'
+  function card(title,tag,text,body){
+    return '<article class="panel flowCard"><div class="row"><h3>'+title+'</h3><small class="end">'+tag+'</small></div><div class="row value">'+text+'</div>'+body+'</article>'
+  }
+  const oiNow=liveWanted&&!cutoff&&base.venue===selected&&selected==='okx'&&Math.abs(Date.now()-a?.currentOi?.time)<120000?a.currentOi:null
+  const noTaker=base.venue==='okx'?'OKX 마감 통계 미제공 · 최근 체결은 차트 위에서 확인하세요.':wait
+  html('flows',card('주도 체결량',names[minutes]+'봉',
+    num(buy)?'<b class="up">매수 '+fmt(buy,1)+'%</b><small class="end">매도 '+fmt(100-buy,1)+'%</small>':'<b>—</b>',
+    num(buy)?'<div class="balance"><span style="width:'+buy+'%"></span></div><p>매수 '+fmt(b.buy,2)+' · 매도 '+fmt(b.volume-b.buy,2)+' '+slug(pair)+'</p>':'<p>'+noTaker+'</p>')+
+    (oiNow?card('미결제약정',time(oiNow.time)+' KST','<b>'+fmt(oiNow.value,2)+'</b><small>'+slug(pair)+'</small>','<p>현재 수량 · 마감 기준 변화율은 제공되지 않습니다.</p>'):
+    card('미결제약정 변화','1시간', '<b>'+labelPct(f.oiChange1h)+'</b><small>'+ (num(f.oi)?fmt(f.oi,0)+' '+slug(pair):'')+'</small>'+oiLine,'<p>'+oiExplanation+'</p>'))+
+    card('확정 펀딩률',f.fundingTime?kst(f.fundingTime)+' 정산':'정산 자료 확인','<b>'+labelPct(f.fundingPct,5)+'</b>'+fundLine,'<p>'+fundingExplanation+'</p>'))
+}
+function details(){
+  const b=current()
+  $('detailLabel').textContent=slug(pair)+' '+names[minutes]+'봉 · 봉 모양과 지표 원값'
+  const fields=[['시가',price(b.open)],['고가',price(b.high)],['저가',price(b.low)],['종가',price(b.close)],['거래량 · '+slug(pair),fmt(b.volume)],['ATR 14',price(b.atr)],...periods.map(n=>[type.toUpperCase()+' '+n,price(b['ma'+n])]),['VWAP',price(b.vwap)],['상단까지 변화율',labelPct(diff(b.priorHigh,b.close))],['하단까지 변화율',labelPct(diff(b.priorLow,b.close))],['윗꼬리',fmt(b.upperWickRatio*100,1)+'%'],['몸통',fmt(b.bodyRatio*100,1)+'%'],['아랫꼬리',fmt(b.lowerWickRatio*100,1)+'%']]
+  html('raw',fields.map(([name,v])=>'<div class="rawval"><small>'+name+'</small><b>'+v+'</b></div>').join(''))
+}
+function paint(){
+  modeKey=viewKey()
+  anchor=cutoff??latest()
+  view=Object.fromEntries(frames.map(m=>{
+    const list=series[pair][m]
+    return [m,cutoff?list.slice(0,endIndex(list,anchor)+1):list]
+  }))
+  const focused=document.activeElement?.closest?.('[data-line],[data-pair],[data-frame]')
+  prepareLevels();status();marketTiles();drawTape(true);chart();readout();dayView();compare();drawFlow();details();distances();remember()
+  if(focused)for(const key of ['line','pair','frame'])if(focused.dataset[key])document.querySelector('[data-'+key+'="'+focused.dataset[key]+'"]')?.focus({preventScroll:true})
+}
+function jump(i){
+  const seriesForFrame=series[pair][minutes]
+  const index=ceiling(i,firstIndex(),seriesForFrame.length-1)
+  cutoff=seriesForFrame[index].closeTime
+  if(index===seriesForFrame.length-1)cutoff=null
+  paint()
+}
+function step(n){
+  const target=view[minutes].length-1+n
+  if(target>=firstIndex()&&target<series[pair][minutes].length)jump(target)
+}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+$('resume').onclick=()=>{cutoff=null;paint()}
+$('latest').onclick=()=>cutoff?$('resume').click():step(-1)
+$('cursor').oninput=e=>jump(Number(e.target.value))
+$('minus').onclick=()=>{zoom=ceiling(zoom+1,0,spans.length-1);chart()}
+$('plus').onclick=()=>{zoom=ceiling(zoom-1,0,spans.length-1);chart()}
+document.querySelector('canvas').onkeydown=e=>{
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+}
+$('legend').onclick=e=>{
+  const key=e.target.closest('[data-line]')?.dataset.line
+  if(!key)return
+  if(visible.has(key))visible.delete(key);else visible.add(key)
+  chart();remember();$('legend').querySelector('[data-line="'+key+'"]').focus({preventScroll:true})
+}
+$('markets').onclick=e=>{
+  const s=e.target.closest('[data-pair]')?.dataset.pair
+  if(s){pair=s;paint();$('markets').querySelector('[data-pair="'+s+'"]').focus({preventScroll:true})}
+}
+$('frames').onclick=e=>{
+  const m=e.target.closest('[data-min]')?.dataset.min
+  if(m){minutes=Number(m);paint()}
+}
+$('matrix').onclick=e=>{
+  const m=e.target.closest('[data-frame]')?.dataset.frame
+  if(m){minutes=Number(m);paint();$('board').scrollIntoView({block:'start'})}
+}
+function modal(title,content){
+  $('modal').querySelector('h2').textContent=title;html('content',content);$('modal').showModal()
+}
+$('dismiss').onclick=()=>$('modal').close()
+$('help').onclick=()=>modal('지표 읽기',
+  '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
+  '<h3>직전 20봉의 경계</h3><p>선택한 봉을 제외한 직전 20봉의 최고가와 최저가입니다. 종가가 범위 밖에서 끝나야 돌파나 이탈로 표시합니다. 꼬리만 경계를 넘고 돌아온 경우는 따로 표시합니다. 차트 위 지표 이름을 누르면 각 선을 숨기거나 켤 수 있습니다.</p>'+
+  '<h3>EMA와 VWAP</h3><p>이동평균이 20봉 &gt; 60봉 &gt; 120봉 &gt; 240봉이면 정배열, 반대는 역배열입니다. VWAP은 매일 한국시간 09시부터 선택한 주기의 고가·저가·종가 평균을 거래량으로 가중한 가격입니다. 이격 막대는 중앙이 VWAP이고 양 끝이 ±2%입니다. 범위를 넘으면 끝에 표시합니다.</p>'+
+  '<h3>이격과 다이버전스</h3><p>이격률은 (종가 ÷ 이평 − 1) × 100입니다. 이격 막대 네 개는 같은 축을 씁니다. 이평선 간 이격은 (짧은 이평 ÷ 긴 이평 − 1) × 100이며 직전 봉과 비교해 확대·축소를 표시합니다. 진행 이격은 지금 가격으로 봉이 마감된다고 가정한 값입니다. 단순평균인 SMA와 최근 값에 가중치를 주는 EMA를 선택할 수 있습니다. RSI 14와 가격의 저점 또는 고점이 반대로 움직이면 다이버전스를 표시합니다. 좌우 두 봉씩 마감한 가격 변곡점만 비교하고 간격은 4~40봉입니다. 확정 후 10봉까지 유지하며 두 번째 저점·고점이 종가로 깨지면 해제합니다.</p><h3>RSI와 상대 거래량</h3><p>RSI 14는 최근 상승·하락 폭을 0~100으로 비교합니다. 막대의 선은 30·50·70이고 높은 값만으로 반전을 판단하기 어렵습니다. 상대 거래량은 직전 20봉 평균 대비 배수입니다. 막대 중앙은 1배, 오른쪽 끝은 2배 이상입니다. ATR 14는 가격이 움직인 폭을 나타냅니다.</p>'+
+  '<h3>체결과 수급</h3><p>매수 주도 비중은 전체 거래량 중 매수자가 먼저 매도 호가를 받아 체결한 수량의 비율입니다. 중앙이 50%입니다. 미결제약정은 같은 시각의 계약 수량을 1시간 전과 비교합니다. 증가만으로 어느 쪽이 늘었는지는 구별할 수 없습니다. 확정 펀딩률은 마감 이전 또는 해당 시각의 최근 8시간 이내 정산 자료입니다.</p>'+
+  '<h3>최근 체결과 주도 비중</h3><p>차트 위 작은 선은 이 탭에서 수신한 최근 최대 60초의 체결가입니다. 수신한 구간만 그리고, 9초 넘게 체결이 들어오지 않으면 새로 집계합니다. 매수 주도는 관측 체결량 중 매수자가 호가를 받아 체결한 수량 비중입니다. 호가 잔량이나 전체 시장의 비율이 아닙니다. 매도 주도 비중은 나머지입니다.</p>'+
+  '<h3>오늘의 기준선</h3><p>한국시간 09시에 하루를 나눕니다. 전일 고가와 저가는 직전 하루의 마감된 15분봉 96개에서 구하고, 당일 시가는 첫 봉의 시가입니다. 가장 가까운 가격을 강조하고, 각 가격까지의 거리와 선택한 시간봉의 ATR 14 대비 거리를 표시합니다. 기준선을 눌러 알림을 설정할 수 있습니다.</p>'+
+  '<h3>거래량 흐름</h3><p>거래량 PVO는 (거래량 EMA 12 ÷ 거래량 EMA 26 − 1) × 100입니다. 양수는 단기 거래량이 더 많다는 뜻입니다. 가격의 방향과는 별개입니다.</p>'+
+  '<h3>참고한 공개 프로젝트</h3><p class="sourceLinks"><a href="https://github.com/joshyattridge/smart-money-concepts" target="_blank" rel="noopener noreferrer">Smart Money Concepts · 전일 고저</a><a href="https://github.com/mehmeterenyasar/tradingview-key-levels-indicator" target="_blank" rel="noopener noreferrer">Key Levels · 기준선 표시</a><a href="https://github.com/Kepani/vwap-liquidity-indicator" target="_blank" rel="noopener noreferrer">VWAP Liquidity Sweep · 이탈 후 복귀</a><a href="https://github.com/bukosabino/ta" target="_blank" rel="noopener noreferrer">ta · 거래량 PVO</a></p>'+
+  '<h3>데이터 범위</h3><p>OKX 또는 바이낸스의 USDT 무기한 선물 공개 자료입니다. 종목과 시간대를 바꿔도 선택한 거래소를 유지합니다. OKX의 주도 체결량은 집계된 매수·매도량 합계가 마감 거래량과 일치할 때 표시합니다. 저장본은 OKX 자료입니다. 이 데모는 브라우저에서 거래소로 직접 연결합니다. OKX의 과거 수급은 브라우저 조회가 제한되어 실시간 화면에 현재 미결제약정과 시각을 따로 표시합니다. 복기에 현재 수치는 포함되지 않습니다. 스트리밍은 거래소에서 새 체결과 캔들이 올 때마다 갱신합니다. 연결이 끊기면 주기 조회로 전환합니다. 연결 지연 시 마지막 확인 자료를 유지합니다. 보조 자료가 없거나 계산 기간이 짧으면 해당 값이 비어 있습니다. 관점은 공개 시세에 조건을 적용한 가설입니다. 현재 봉의 종가와 20선 기울기, 상위 시간대, 거래량과 수급, 확정 다이버전스를 종합합니다. 기준 가격은 해당 마감 시점에 고정합니다.</p>')
+$('json').onclick=()=>{
+  const packets=mapSymbols(s=>Object.fromEntries(frames.map(m=>{
+    const a=series[s][m],b=a[endIndex(a,anchor)]
+    return [m,{...b,...Flow.read(flows[s],b.closeTime)}]
+  })))
+  const payload={source:streaming()&&!cutoff?'websocket':source,session,receivedAt:streaming()&&!cutoff?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:Outlook.read(view,minutes,type),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
+  modal('마감봉 지표 JSON','<div class="row"><b>'+pair+' · '+names[minutes]+'</b><button id="save" class="outline end">두 종목 저장</button></div><pre id="packet"></pre>')
+  $('packet').textContent=JSON.stringify(packets[pair][minutes],null,2)
+  $('save').onclick=()=>{
+    const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))
+    link.href=url;link.download='BTC-Note-indicators-'+payload.asOf+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
+}
+const sideText={up:'이상',down:'이하',gt:'초과',lt:'미만'}
+const match=(a,v)=>a.side==='gt'?v>a.target:a.side==='lt'?v<a.target:a.side==='up'?v>=a.target:v<=a.target
+function noteAlert(){
+ const info=$('alertInfo')
+ $('alarm').classList.toggle('armed',!!alertData)
+ $('alarm').textContent=alertData?(alertData.hit?'알림 확인':'알림 설정됨'):'가격 알림'
+ info.hidden=!alertData?.hit
+ if(alertData?.hit)info.textContent=alertData.hit
+}
+function checkAlert(){
+ const a=alertData
+ if(!a||a.hit||!liveWanted||base.venue!==selected)return
+ let p,t
+ if(a.kind==='last'){
+  const quote=quoteFor(a.symbol)
+  if(!quote&&!restFresh())return
+  p=quote?.price??base.active[a.symbol][15]?.close;t=quote?.ts??base.asOf
+ }
+ else{
+  const bars=series[a.symbol][a.m]
+  const hit=bars.find(b=>b.closeTime>a.start&&match(a,b.close))
+  if(!hit){a.start=Math.max(a.start,bars.at(-1).closeTime);return}
+  p=hit.close;t=hit.closeTime
+ }
+ if(t>a.start&&num(p)&&match(a,p)){
+  a.hit=slug(a.symbol)+' '+(a.kind==='last'?'관측가':names[a.m]+'봉 종가')+' '+price(p,a.symbol)+' · '+price(a.target,a.symbol)+' '+sideText[a.side]+' 도달 · '+kst(t)+' KST'
+  noteAlert()
+ }
+}
+$('alarm').onclick=()=>openAlert()
+$('story').onclick=e=>{
+ const index=e.target.closest('[data-threshold]')?.dataset.threshold
+ if(index!==undefined&&levels[index]&&liveBar())openAlert(levels[index])
+}
+function openAlert(level){
+ const p=level?Number(level.value.toFixed(dec[slug(pair)])):liveBar()?.close??current().close
+ modal('가격 알림', (alertData?'<p>'+slug(alertData.symbol)+' '+price(alertData.target,alertData.symbol)+' '+sideText[alertData.side]+' · '+(alertData.kind==='last'?'관측가':names[alertData.m]+'봉 종가')+'</p><button id="removeAlert" class="outline">알림 해제</button>':'')+
+  '<form id="setAlert"><label>'+pair+' 기준가 · USDT<input name="value" type="number" min="0.0001" step="any" value="'+p+'" required></label><label>방향<select name="side"><option value="up">이상</option><option value="down">이하</option><option value="gt">초과</option><option value="lt">미만</option></select></label><label>확인 방식<select name="kind"><option value="close">'+names[minutes]+'봉 마감</option><option value="last">관측가</option></select></label><p>이 탭에서 실시간 수신 중인 동안 한 조건을 화면에 표시합니다. 새 조건은 기존 알림을 대체합니다. 저장본으로 전환하거나 거래소를 바꾸면 해제됩니다. 새로고침하면 해제됩니다. 수신 사이의 순간적인 가격은 놓칠 수 있습니다.</p><button class="solid" '+(!liveBar()?'disabled':'')+'>알림 설정</button></form>')
+ if(level)$('setAlert').elements.namedItem('side').value=({gte:'up',lte:'down',gt:'gt',lt:'lt'})[level.op]
+ if($('removeAlert'))$('removeAlert').onclick=()=>{alertData=null;noteAlert();$('modal').close()}
+ $('setAlert').onsubmit=e=>{e.preventDefault();if(!liveBar())return
+ const f=new FormData(e.target)
+ alertData={symbol:pair,m:minutes,kind:f.get('kind'),side:f.get('side'),target:Number(f.get('value')),start:Date.now()}
+ $('modal').close();noteAlert()}
+}
+$('maType').onclick=e=>{
+ const next=e.target.closest('[data-ma]')?.dataset.ma
+ if(!next)return
+ type=next;processData(base,true);paint()
+}
+function toggleExpand(){
+ const expanded=document.querySelector('.chart').classList.toggle('big')
+ document.body.classList.toggle('wide',expanded);$('expand').setAttribute('aria-label',expanded?'확대 해제':'차트 확대');IndicatorChart.redraw()
+}
+$('expand').onclick=toggleExpand
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('wide')&&!$('modal').open)toggleExpand()})
+$('state').onclick=()=>{
+ modal('데이터 수신 내역','<p>'+ (streaming()?'웹소켓 · 누적 수신 '+(feed.counts[pair]||0)+'건':source==='saved'?'저장 시각':transport+' 수신')+' · '+kst(streaming()?feed.received[pair]:base.asOf,true)+' KST</p>'+symbols.map(s=>frames.map(m=>{
+ const a=series[s][m],b=a.at(-1),live=liveBar(s,m)
+ return '<div class="record row"><b>'+slug(s)+' '+names[m]+'</b><span>'+kst(b.closeTime)+' 마감</span><span>'+a.length+'개 봉'+(live&&fresh()?' · 진행 '+price(live.close,s):'')+'</span></div>'}).join('')).join('')+
+ '<p>거래소 웹소켓에서 체결가와 진행 봉을 받습니다. 스트리밍 연결이 끊기면 시세를 주기적으로 조회하고 자동으로 재연결합니다. 거래소의 마지막 마감이 확인되면 이평·RSI·거래량·다이버전스와 관점을 다시 계산합니다. OI와 정산 자료는 별도로 확인하며 누락되면 재시도합니다.</p>')
+}
+function viewKey(){
+ const push=streaming()
+ return [pair,minutes,source,base.venue,cutoff,push,!!liveBar(),restFresh()&&!push,mark()!=null].join('|')
+}
+function showPrice(el,value){
+ if(!el||el.textContent===value)return
+ const old=Number(el.textContent.replaceAll(',',''))
+ el.textContent=value
+ const delta=Number(value.replaceAll(',',''))-old
+ if(delta&&el.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+   el.animate([{color:delta>0?green:red},{color:'#f3f6fa'}],{duration:420})
+ }
+}
+// Keep focus, drag state and modal controls in place during incoming trades.
+function repaint(){
+ repaintTimer=null;flushed=Date.now()
+ if(!liveWanted||cutoff||document.hidden)return
+ if(modeKey!==viewKey()){paint();return}
+ const b=liveBar(),projected=provisional(),value=mark()
+ drawTape()
+ if(value==null)return
+ liveLevels()
+ for(const s of symbols){
+   const v=mark(s,15),tile=$('markets').querySelector('[data-pair="'+s+'"]')
+   if(!tile)continue
+   if(v==null){tile.querySelector('.pairPrice').textContent=price(series[s][15].at(-1).close,s);continue}
+   showPrice(tile.querySelector('.pairPrice'),price(v,s))
+   const delta=diff(v,series[s][15].at(-97)?.close),el=tile.querySelector('.rate')
+   el.firstChild.nodeValue=labelPct(delta);el.className='end rate '+tone(delta)
+ }
+ showPrice($('quote').querySelector('b'),price(value))
+ if(streaming())$('stamp').textContent='수신 '+time(feed.received[pair])+' KST'
+ if(!b)return
+ if(projected)$$('.ma .now:last-child b').forEach((el,i)=>{
+   const v=projected['gap'+periods[i]]
+   el.textContent=labelPct(v);el.className=tone(v)
+ })
+ $$('[data-threshold]').forEach(el=>{
+   const t=levels[el.dataset.threshold]
+   if(!t)return
+   const limit=Number(t.value.toFixed(dec[slug(pair)]))
+   const hit=t.op==='gt'?value>limit:t.op==='lt'?value<limit:t.op==='gte'?value>=limit:value<=limit
+   el.firstChild.nodeValue=(hit?'충족 중 · 마감 대기':'현재가에서 '+labelPct(diff(limit,value)))+' '
+ })
+ IndicatorChart.show({bars:view[minutes],span:spans[zoom],price,visible,jump:null,minutes,live:b,guides:guides()})
+}
+function queuePaint(){
+ if(repaintTimer!=null||document.hidden||cutoff)return
+ repaintTimer=setTimeout(repaint,Math.max(0,95-(Date.now()-flushed)))
+}
+function scheduleFlow(run){
+ if(flowAt===latest())return
+ flowAt=latest();clearTimeout(flowTimer)
+ flowPending=true
+ const edge=flowAt
+ flowTimer=setTimeout(()=>flowUpdate(run,edge),selected==='okx'?3100:1)
+}
+function acceptClose(run){
+ if(run!==epoch||!feed||base.venue!==selected||!series||Date.now()<latest()+STEP)return false
+ const next=feed.completed(base)
+ if(!next)return false
+ processData(next,false);source='live';notice=''
+ scheduleFlow(run);paint();checkAlert()
+ return true
+}
+function startFeed(run){
+ feed=MarketWire.listen(selected,event=>{
+   if(run!==epoch)return
+   if(event.done)acceptClose(run)
+   else if(flowAt!==latest()&&event.s===pair&&base.venue===selected&&aligned(pair,15))scheduleFlow(run)
+   if(alertData&&(event.s===alertData.symbol||event.done))checkAlert()
+   queuePaint()
+ })
+}
+function stopLive(){
+ feed?.close();feed=null
+ clearTimeout(repaintTimer);repaintTimer=null
+
+ flowPending=false;epoch++;clearTimeout(runTimer);clearTimeout(flowTimer);flowAt=0;inflight={}
+}
+function saved(){
+ stopLive();selected=OBSERVATION.venue;liveWanted=false;notice='';cutoff=null;failed=false;source='saved'
+ alertData=null;noteAlert()
+ flows=OBSERVATION.flows;processData(Stream.merge(OBSERVATION),true);paint()
+}
+async function request(kind){
+ if(selected==='binance')return Stream.fetchMarket(kind)
+ return OKX.fetchMarket(kind,kind==='history'?OBSERVATION:null,kind==='history')
+}
+function mergeFlow(a=[],b=[]){
+ const records=new Map(a.concat(b).map(row=>[row[0],row]))
+ return [...records.values()].sort((x,y)=>x[0]-y[0]).slice(-1800)
+}
+async function flowUpdate(run,at,attempt=0){
+ if(run!==epoch||at!==flowAt)return
+ inflight=mapSymbols(()=>true);flowPending=true
+ let retry=attempt<2?18000:45000
+ try{
+   const resp=await request('flow')
+   if(run!==epoch||at!==flowAt)return
+   flows=mapSymbols(s=>Object.fromEntries(['oi','funding','taker'].map(k=>[k,mergeFlow(flows[s]?.[k],resp.flows[s]?.[k])])))
+   if(base.venue==='okx'){
+     for(const s of symbols)flows[s].currentOi=resp.flows[s]?.currentOi||null
+     attachFlow()
+   }
+ }catch(e){if(e.status===429||e.status===418)retry=Math.max(120000,e.retryMs||0)}
+ if(run!==epoch||at!==flowAt)return
+ inflight={}
+ flowPending=symbols.some(s=>{
+    const f=Flow.read(flows[s],at)
+    if(selected==='okx')return !flows[s]?.currentOi||!num(f.fundingPct)
+    return !num(f.oiChange1h)||!num(f.fundingPct)||!num(series[s][15].at(-1).buyPct)
+ })&&attempt<14
+ paint()
+ if(flowPending)flowTimer=setTimeout(()=>flowUpdate(run,at,attempt+1),retry)
+ else if(selected==='okx')flowTimer=setTimeout(()=>flowUpdate(run,at,0),Math.max(60000,retry))
+}
+async function sync(run,full){
+ if(run!==epoch)return
+ let delay=2200
+ const start=Date.now()
+ if(!full&&base.venue===selected&&latest()===Stream.boundary(start,15)&&symbols.every(s=>streaming(s)&&frames.every(m=>!!feed.active(s,m,null)))&&start-lastRead<90000){
+  runTimer=setTimeout(()=>sync(run,false),Math.min(2500,latest()+STEP-start+150));return
+ }
+ try{
+   const reuse=base.venue===selected&&selected==='okx'&&Date.now()<latest()+STEP*4
+   const pulse=reuse&&Date.now()<latest()+STEP-800
+   const history=full&&!reuse
+   const payload=await request(pulse?'pulse':history?'history':'tick')
+   if(run!==epoch)return
+   if(history&&Date.now()-payload.asOf>23000&&Stream.boundary(payload.asOf,15)===Stream.boundary(Date.now(),15)){
+     // The history is still valid for this exact boundary. Fetch another fresh live snapshot next.
+     payload.active=grid(()=>null)
+   }else if(Math.abs(payload.asOf-Date.now())>24000)throw Error('거래소 시각 불일치')
+   if(base.venue===selected&&base.asOf>payload.asOf){runTimer=setTimeout(()=>sync(run,false),2000);return}
+   const next=pulse?OKX.advance(payload,base):Stream.merge(payload,history?null:base)
+   if(source==='live'&&base.venue===next.venue&&next.asOf<base.asOf)throw Error('이전 시세')
+   const newClose=full||Stream.boundary(next.asOf,15)!==latest()
+   if(base.venue!==next.venue){flows={};cutoff=null}
+   processData(next,history)
+   transport='거래소 직접'
+   source='live';updated=Math.min(next.asOf,Date.now());failed=false;notice=''
+   lastRead=Date.now()
+   scheduleFlow(run)
+   if(newClose||modeKey!==viewKey())paint()
+   else if(!cutoff){status();queuePaint()}
+   checkAlert()
+   full=false
+   delay=Math.min(Math.max(600,2500-(Date.now()-start)),Math.max(400,STEP-Date.now()%STEP+250))
+ }catch(error){
+   if(run!==epoch)return
+   if(error.resync)full=true
+   failed=true;delay=[418,429].includes(error.status)?Math.max(error.retryMs||0,selected==='okx'?30000:120000):error.rollover?600:5000
+   notice=venueName[selected]+' 실시간 수신 지연 · '+venueName[base.venue]+(source==='saved'?' 저장본':' 직전 마감 자료')+' 표시 중 · '+(delay>=30000?Math.ceil(delay/1000)+'초 뒤 재시도':'자동 재연결 중')
+   paint()
+ }
+ if(run===epoch)runTimer=setTimeout(()=>sync(run,full),delay)
+}
+function connect(){
+ stopLive();liveWanted=true;notice='';failed=selected!==base.venue||!fresh()
+ if(selected!==base.venue){
+   alertData=null;noteAlert();cutoff=null
+   notice=venueName[selected]+' 연결 중 · '+venueName[base.venue]+'의 마지막 마감 자료입니다.'
+ }
+ lastRead=0;startFeed(epoch);paint();sync(epoch,true)
+}
+$('venue').onchange=e=>{preferredVenue=selected=e.target.value;connect()}
+$('saved').onclick=saved;$('live').onclick=()=>{if(cutoff&&liveWanted){cutoff=null;paint();return}cutoff=null;selected=preferredVenue;connect()}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&liveWanted){
+   if(!streaming()&&Date.now()-updated>18000)connect()
+   else paint()
+ }
+})
+window.addEventListener('pagehide',stopLive)
+window.addEventListener('pageshow',e=>{if(e.persisted&&liveWanted)connect()})
+window.addEventListener('online',()=>{if(liveWanted&&!streaming())connect()})
+setInterval(()=>{
+ if(liveWanted&&!acceptClose(epoch)&&modeKey!==viewKey())paint()
+ else clock()
+ if(liveWanted&&!cutoff)drawTape()
+},1000)
+function navigation(){
+ const id=['#averages','#compare','#flow'].includes(location.hash)?location.hash:'#top'
+ $$('nav a').forEach(a=>a.classList.toggle('on',a.hash===id))
+}
+window.addEventListener('hashchange',navigation)
+navigation();saved()
+if(location.protocol!=='file:'){
+ selected=preferredVenue
+ connect()
+}
+})()

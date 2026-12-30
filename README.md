@@ -1,8 +1,21 @@
-# BTC Note · 비트코인 차트 노트
+# BTC Note · BTC와 ETH 실시간 시장 지표
+
+**[라이브 데모](https://ssmjun.github.io/btc-lab/)** · [기존 BTC 분석 및 복기](https://ssmjun.github.io/btc-lab/research.html#chart)
+
+바이낸스 USDⓈ-M과 OKX USDT 무기한 선물의 BTC·ETH를 15분, 1시간, 4시간 단위로 봅니다. 기본값은 바이낸스 15분봉입니다. 모든 시각은 한국시간입니다. 거래소 공개 시세만 사용하며 계정 연결이나 주문 실행 기능은 없습니다.
+
+- 가격, 진행 봉, 진행 이격, 최근 최대 60초의 체결가와 매수 주도 비중은 수신에 맞춰 갱신합니다. 연결 상태 버튼에서 수신 건수와 여섯 차트의 마지막 마감을 확인할 수 있습니다.
+- 마감봉 해석은 확정 봉에서만 바뀝니다. 20·60·120·240 SMA/EMA, VWAP, RSI 다이버전스, 상대 거래량, 직전 20봉 고저와 상위 주기를 비교합니다. 관점을 바꿀 가격 조건과 근거를 같이 표시합니다.
+- 차트 위 지표 이름으로 표시 여부를 바꿉니다. 복기에서는 그 시점까지의 데이터만 사용합니다. 가격 알림은 페이지가 열려 있을 때만 작동합니다.
+- 웹소켓이 끊기면 같은 거래소의 HTTP 조회로 전환합니다. 저장본은 과거 OKX 시세입니다. OKX 과거 수급의 브라우저 접근 제한 때문에 현재 미결제약정은 시각을 분리해 표시하고, 확인할 수 없는 항목은 비워 둡니다.
+
+로컬에서는 저장소 루트에서 `python3 -m http.server 8080` 실행 후 [대시보드](http://localhost:8080/)를 엽니다. 파일로 직접 열면 저장본에서 시작합니다. Node.js 22 이상에서 `node --test tests/*.test.cjs`와 `node tests/dashboard.cjs`로 점검할 수 있습니다.
+
+## 기존 BTC 차트 노트
 
 마지막에 마감한 봉에서 **롱·숏·관망** 중 어느 관점이 나왔는지, 어떤 근거가 그 판단과 충돌하는지 확인하는 한국어 대시보드입니다. 기본 화면은 바이낸스 BTCUSDT 무기한 선물 4시간봉입니다. 모든 시각은 한국 시간으로 표시합니다.
 
-**[Live Demo ↗](https://ssmjun.github.io/btc-lab/)**
+[기존 분석 화면 열기](https://ssmjun.github.io/btc-lab/research.html#chart)
 
 ![BTC Note 대시보드에서 BTCUSDT 무기한 선물 4시간봉 차트와 AI 관점의 근거를 나란히 보여주는 화면](docs/media/btc-lab-dashboard.png)
 
@@ -44,7 +57,7 @@ node intraday-now.cjs 15m --base
 ## 바로 실행하기
 
 1. GitHub에서 **Code → Download ZIP**을 선택한 뒤 압축을 풉니다. [현재 버전 다운로드](https://github.com/ssmjun/BTC/archive/refs/heads/main.zip)
-2. 폴더 안의 **index.html**을 최신 Chrome, Edge 또는 Safari에서 엽니다. 별도 패키지, 계정 연결, API 키가 필요 없습니다.
+2. 폴더 안의 **research.html**을 최신 Chrome, Edge 또는 Safari에서 엽니다. 별도 패키지, 계정 연결, API 키가 필요 없습니다.
 3. 우측 상단에서 **실시간** 또는 **자동 갱신**을 확인하고 **단타**, **펀딩 전략** 또는 **4시간 전략** 탭을 엽니다. 차트 시간봉을 바꾸면 판단과 검증 기간이 함께 바뀝니다.
 
 브라우저가 로컬 파일의 네트워크 접근을 막으면 압축을 푼 폴더에서 아래 명령을 실행하고 [로컬 대시보드](http://127.0.0.1:8000/#intelligence)를 엽니다. Windows에서는 python3 대신 py를 쓸 수 있습니다.

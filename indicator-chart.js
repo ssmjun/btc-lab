@@ -1,0 +1,369 @@
+'use strict'
+const IndicatorChart = (() => {
+  const canvas = document.querySelector('#plot canvas')
+  const tip = document.querySelector('#plot .tooltip')
+  const ctx = canvas.getContext('2d')
+  const up = '#34d3ae', down = '#ff7082', neutral = '#afc3da', rsiColor = '#d2b1ff'
+  const overlays = [
+    ['ma20', '#ffb752'], ['ma60', '#72a8ff'], ['ma120', '#be98fc'],
+    ['ma240', '#f472b6'], ['vwap', '#5bd7e9']
+  ]
+  const day = 86400000, korea = 9 * 3600000
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+  const numeric = Number.isFinite
+  const stamp = t => new Date(t + korea).toISOString().slice(5, 16).replace('-', '/').replace('T', ' ')
+  const quantity = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2})
+  const compactVolume = new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 2})
+  let settings, hover, hitTest, pending
+
+  function line(x1, y1, x2, y2, color, dash = [], width = 1) {
+    ctx.beginPath()
+    ctx.setLineDash(dash)
+    ctx.lineWidth = width
+    ctx.strokeStyle = color
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+
+  function label(str, x, y, color, align = 'center', weight = 450) {
+    ctx.fillStyle = color
+    ctx.textAlign = align
+    ctx.textBaseline = 'middle'
+    ctx.font = weight + ' 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif'
+    ctx.fillText(str, x, y)
+  }
+
+  function rectangle(x, y, w, h, color) {
+    ctx.fillStyle = color
+    if (!ctx.roundRect) return ctx.fillRect(x, y, w, h)
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, 4)
+    ctx.fill()
+  }
+
+  // Reserve space around all right-axis markers, including a breakout
+  // where the close sits above the previous high or below the previous low.
+  function arrange(items, top, bottom) {
+    items.sort((a, b) => a.at - b.at)
+    const gap = 25
+    let previous = top - gap
+    for (const item of items) {
+      item.y = Math.max(item.at, previous + gap)
+      previous = item.y
+    }
+    let next = bottom + gap
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i]
+      item.y = Math.min(item.y, next - gap)
+      next = item.y
+    }
+  }
+
+  function tooltip(bar, price, rightHalf, inProgress, divergence, indicators) {
+    const rows = [
+      stamp(bar.closeTime) + (inProgress ? ' KST 마감 예정 · 진행 중' : ' KST 마감'),
+      '시 ' + price(bar.open) + '   고 ' + price(bar.high),
+      '저 ' + price(bar.low) + (inProgress ? '   현재 ' : '   종 ') + price(bar.close),
+      '거래량 ' + quantity.format(bar.volume) +
+        (!inProgress && numeric(bar.relativeVolume) ? '  ·  ' + bar.relativeVolume.toFixed(2) + '배' : '')
+    ]
+    if (!inProgress) {
+      if (numeric(bar.rsi)) rows.push('RSI 14   ' + bar.rsi.toFixed(1))
+      if (numeric(bar.buyPct)) rows.push('매수 주도 체결   ' + bar.buyPct.toFixed(1) + '%')
+      for (const [key] of indicators) {
+        if (numeric(bar[key])) rows.push(key.toUpperCase() + '   ' + price(bar[key]))
+      }
+      if (divergence) {
+        rows.push(divergence.label + ' · ' + stamp(divergence.confirmedAt) + ' 확정')
+        rows.push('RSI  ' + divergence.from.rsi.toFixed(1) + ' → ' + divergence.to.rsi.toFixed(1))
+      }
+    }
+    tip.style.whiteSpace = 'pre-line'
+    tip.style.pointerEvents = 'none'
+    tip.style.left = rightHalf ? '6px' : 'auto'
+    tip.style.right = rightHalf ? 'auto' : '6px'
+    tip.textContent = rows.join('\n')
+    tip.hidden = false
+  }
+
+  function plotSeries(bars, key, color, x, y, width) {
+    ctx.beginPath()
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    let pen = false
+    for (let i = 0; i < bars.length; i++) {
+      const bar = bars[i]
+      if (!numeric(bar[key])) { pen = false; continue }
+      if (key === 'vwap' && bar.time % day === 0) pen = false
+      if (pen) ctx.lineTo(x(i), y(bar[key]))
+      else ctx.moveTo(x(i), y(bar[key]))
+      pen = true
+    }
+    ctx.stroke()
+  }
+
+  // The endpoints are historical pivots. Only a confirmed observation can
+  // make the segment visible; the same active divergence is not painted twice.
+  function divergences(confirmed, x, y, rsiY, left, right, top, base, compact) {
+    const indices = new Map(confirmed.map((b, i) => [b.time, i]))
+    const notes = new Map(), tags = []
+    const events = []
+    for (const b of confirmed) {
+      const d = b.divergence
+      if (!d || d.age !== 0 || d.confirmedAt !== b.closeTime ||
+          ![d.from?.rsi, d.to?.rsi, d.from?.price, d.to?.price].every(numeric)) continue
+      const first = indices.get(d.from.time), second = indices.get(d.to.time)
+      notes.set(b.time, d)
+      if (second == null || d.to.time > b.time || d.from.time >= d.to.time) continue
+      notes.set(d.to.time, d)
+      if (first == null) continue
+      notes.set(d.from.time, d)
+      events.push({d, first, second})
+    }
+    for (const {d, first, second} of events.reverse()) {
+      const bullish = d.kind === 'bullish', color = bullish ? up : down
+      const a = x(first), b = x(second)
+      function connect(ya, yb) {
+        line(a, ya, b, yb, '#09111ae8', [], 4.4)
+        line(a, ya, b, yb, color, [], 2.1)
+        for (const [xx, yy] of [[a, ya], [b, yb]]) {
+          rectangle(xx - 4, yy - 4, 8, 8, '#09111a')
+          rectangle(xx - 2.6, yy - 2.6, 5.2, 5.2, color)
+        }
+      }
+      connect(y(d.from.price), y(d.to.price))
+      if (rsiY) connect(rsiY(d.from.rsi), rsiY(d.to.rsi))
+      const text = (bullish ? '상승' : '하락') + (compact ? ' 괴리' : ' 다이버전스')
+      const width = Math.ceil(ctx.measureText(text).width) + 14
+      if (width > right - left) continue
+      const xx = clamp(b, left + width / 2, right - width / 2)
+      const yy = clamp(y(d.to.price) + (bullish ? 17 : -17), top, base - 6)
+      if (tags.some(t => Math.abs(t.xx - xx) < width + 4 && Math.abs(t.yy - yy) < 22)) continue
+      rectangle(xx - width / 2, yy - 10, width, 20, bullish ? '#10352ff5' : '#3c202cf5')
+      label(text, xx, yy, color, 'center', 600)
+      tags.push({xx, yy})
+    }
+    return notes
+  }
+
+  function paint() {
+    hitTest = null
+    tip.hidden = true
+    const w = canvas.clientWidth, h = canvas.clientHeight
+    if (!settings || w < 150 || h < 160 || !ctx) return
+    const dpr = Math.min(window.devicePixelRatio || 1, 3)
+    const px = Math.round(w * dpr), py = Math.round(h * dpr)
+    if (canvas.width !== px || canvas.height !== py) {
+      canvas.width = px
+      canvas.height = py
+    }
+    ctx.setTransform(px / w, 0, 0, py / h, 0, 0)
+    ctx.clearRect(0, 0, w, h)
+    const {bars, span, visible, price, minutes, live} = settings
+    const step = minutes * 60000
+    const start = Math.max(0, bars.length - Math.max(1, Math.floor(span)))
+    const confirmed = bars.slice(start), end = confirmed.at(-1)
+    if (!end) {
+      label('마감 봉을 기다리고 있습니다', w / 2, h / 2, neutral)
+      return
+    }
+    // A quote from a previous frame or a missing interval must never
+    // replace a confirmed candle, or join the indicator calculations.
+    const current = live && live.time === end.closeTime && live.closeTime === live.time + step &&
+      [live.open, live.high, live.low, live.close, live.volume].every(numeric) &&
+      live.volume >= 0 && live.low > 0 && live.low <= Math.min(live.open, live.close) &&
+      live.high >= Math.max(live.open, live.close)
+    const shown = current ? confirmed.concat(live) : confirmed
+    const n = shown.length
+    const compact = w < 500
+    const left = 7, top = 12, floor = h - 28
+    const hasVolume = visible.has('volume'), hasRsi = visible.has('rsi')
+    const rsiHeight = hasRsi ? clamp(h * 0.235, 78, 132) : 0
+    const volumeBottom = floor - rsiHeight
+    const base = volumeBottom - (hasVolume ? clamp(h * (hasRsi ? 0.125 : 0.18), 36, 74) : 0)
+    const rsiY = hasRsi ? v => floor - 2 - (rsiHeight - 5) * v / 100 : null
+    const indicators = overlays.filter(([name]) => visible.has(name))
+    const levels = [{name: '종가', value: end.close, main: !current, color: current ? '#c6d3e5' : end.close >= end.open ? up : down}]
+    if (current) levels.push({name: '진행', value: live.close, main: true, color: live.close >= live.open ? up : down})
+    if (visible.has('range')) {
+      if (numeric(end.priorHigh)) levels.push({name: '상단', value: end.priorHigh, color: neutral})
+      if (numeric(end.priorLow)) levels.push({name: '하단', value: end.priorLow, color: neutral})
+    }
+    const markers=(settings.guides||[]).filter(l=>numeric(l.value))
+    const available=Math.max(0,Math.floor((base-top-9)/25)+1-levels.length)
+    if(markers.length){
+      const focus=current?live.close:end.close
+      markers.sort((a,b)=>Math.abs(a.value-focus)-Math.abs(b.value-focus))
+      for(const g of markers.slice(0,available))levels.push({...g})
+    }
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif'
+    const axis = Math.max(compact ? 82 : 96, ...levels.map(l =>
+      Math.ceil(ctx.measureText(l.name + '  ' + price(l.value)).width) + 15))
+    const right = w - axis - 11
+    const stride = (right - left) / (n + (n < 12 ? 0.5 : 1.5))
+    const x = i => left + (i + 0.5) * stride
+    hitTest = (a, b) => a >= left && a <= right && b >= top && b <= floor ?
+      start + clamp(Math.floor((a - left) / stride), 0, n - 1) : null
+
+    let min = Math.min(...levels.map(l => l.value))
+    let max = Math.max(...levels.map(l => l.value))
+    let maxVol = 0
+    for (const bar of shown) {
+      min = Math.min(min, bar.low)
+      max = Math.max(max, bar.high)
+      maxVol = Math.max(maxVol, bar.volume)
+      if (bar === live) continue
+      for (const [key] of indicators) {
+        if (!numeric(bar[key])) continue
+        min = Math.min(min, bar[key])
+        max = Math.max(max, bar[key])
+      }
+    }
+    const padding = (max - min) * 0.075 || Math.max(max * 0.001, 1e-8)
+    const y = value => top + (max + padding - value) / (max - min + 2 * padding) * (base - top)
+    for (const l of levels) l.at = y(l.value)
+    arrange(levels, top + 2, base - 3)
+
+    // Use day or hour boundaries in KST. On a four-hour chart the first
+    // available close of a new local day is at 01:00 KST.
+    const target = step * Math.max(1, (n - 1) / Math.max(2, Math.floor((right - left) / 80)))
+    const tick = [15, 30, 60, 120, 180, 240, 360, 480, 720, 1440, 2880, 4320, 5760, 10080, 20160, 43200]
+      .map(t => t * 60000).find(t => t >= target) || Math.ceil(target / day) * day
+    let priorTick = -Infinity
+    for (let i = 0; i < n; i++) {
+      const t = shown[i].closeTime
+      const boundary = Math.floor((t + korea) / tick) !== Math.floor((t + korea - step) / tick)
+      if (!boundary && n > 1) continue
+      const at = x(i)
+      if (at - priorTick < 52) continue
+      const newDay = Math.floor((t + korea) / day) !== Math.floor((t + korea - step) / day)
+      const str = tick >= day || newDay ? stamp(t).slice(0, 5) : stamp(t).slice(6)
+      line(at, top, at, floor, '#202933')
+      label(str, clamp(at, left + 17, right), floor + 15, '#99a9bc')
+      priorTick = at
+    }
+    // Use round price ticks and leave a clear margin next to marker labels.
+    const raw = (max - min + 2 * padding) / Math.max(3, Math.floor((base - top) / 53))
+    const scale = 10 ** Math.floor(Math.log10(raw))
+    const increment = scale * ([1, 2, 2.5, 5, 10].find(v => v >= raw / scale) || 10)
+    let previousLabel
+    for (let i = 0, first = Math.ceil((min - padding) / increment); i < 20; i++) {
+      const value = (first + i) * increment
+      if (value > max + padding) break
+      const yy = y(value)
+      line(left, yy, right, yy, '#26303c')
+      const formatted = price(value)
+      if (formatted !== previousLabel && levels.every(l => Math.abs(l.y - yy) >= 20)) {
+        label(formatted, w - 10, yy, '#99a9bc', 'right')
+        previousLabel = formatted
+      }
+    }
+
+    if (current) {
+      const strip = Math.max(6, stride)
+      ctx.fillStyle = '#e7efff0c'
+      ctx.fillRect(x(n - 1) - strip / 2, top, strip, volumeBottom - top)
+    }
+    // Reference area applies to the 20 bars preceding the last confirmed close.
+    for (const l of levels) {
+      if (l.main) continue
+      const isClose = l.name === '종가'
+      const begin = l.day?left:Math.max(left, x(Math.max(0, confirmed.length - (isClose ? 1 : 21))) - stride / 2)
+      line(begin, l.at, right, l.at, l.day?l.color+'b8':isClose ? '#c6d3e5cc' : '#afc3daaf', isClose ? [2, 3] : [5, 4])
+    }
+    const width = clamp(stride * 0.68, 0.65, 16)
+    if (hasVolume) line(left, base + 4, right, base + 4, '#26303c')
+    for (let i = 0; i < n; i++) {
+      const bar = shown[i], xx = x(i)
+      const color = bar.close >= bar.open ? up : down
+      line(xx, y(bar.low), xx, y(bar.high), color, [], Math.min(1.2, width))
+      const bodyTop = y(Math.max(bar.open, bar.close)), bodyHeight = Math.max(1, Math.abs(y(bar.close) - y(bar.open)))
+      ctx.fillStyle = color
+      ctx.fillRect(xx - width / 2, bodyTop, width, bodyHeight)
+      if (bar === live && width > 3 && bodyHeight > 3) {
+        ctx.fillStyle = '#17212b'
+        ctx.fillRect(xx - width / 2 + 1, bodyTop + 1, width - 2, bodyHeight - 2)
+      }
+      if (hasVolume && maxVol > 0) {
+        ctx.fillStyle = color + (bar === live ? '54' : bar === end ? 'b0' : '78')
+        ctx.fillRect(xx - width / 2, volumeBottom, width, -(volumeBottom - base - 10) * bar.volume / maxVol)
+      }
+    }
+    if (hasVolume) {
+      label(current ? '진행 거래량' : '거래량', w - 10, base + 12, '#98a8bb', 'right')
+      label(compactVolume.format(current?live.volume:end.volume), w - 10, base + 28, '#cad5e5', 'right', 550)
+    }
+    for (const [key, color] of indicators) {
+      plotSeries(confirmed, key, color, x, y, compact ? 1.25 : 1.45)
+    }
+    if (hasRsi) {
+      line(left, volumeBottom + 1, right, volumeBottom + 1, '#303a49')
+      ctx.fillStyle = '#b992f714'
+      ctx.fillRect(left, rsiY(70), right - left, rsiY(30) - rsiY(70))
+      for (const level of [70, 50, 30]) {
+        line(left, rsiY(level), right, rsiY(level), level === 50 ? '#485467' : '#706683', [4, 4])
+        label(String(level), right + 7, rsiY(level), '#adb6c9', 'left')
+      }
+      label('RSI 14', w - 8, rsiY(70), '#b9b1cc', 'right')
+      label(numeric(end.rsi) ? end.rsi.toFixed(1) : '—', w - 8, rsiY(50), rsiColor, 'right', 600)
+      plotSeries(confirmed, 'rsi', rsiColor, x, rsiY, compact ? 1.45 : 1.65)
+    }
+    const notes = visible.has('divergence') ?
+      divergences(confirmed, x, y, rsiY, left, right, top, base, compact) : null
+    for (const l of levels) {
+      if (l.main) line(left, l.at, right, l.at, l.color + '94', [2, 4])
+      line(right, l.at, right + 9, l.y, l.color)
+      rectangle(right + 9, l.y - 11, axis, 22, l.main ? l.color : '#28384b')
+      const ink = l.main ? '#08171a' : l.day?l.color:'#d1deed'
+      label(l.name, right + 15, l.y, ink, 'left', 550)
+      label(price(l.value), w - 8, l.y, ink, 'right', 600)
+    }
+
+    if (hover) {
+      const index = hitTest(hover.x, hover.y)
+      if (index == null) return
+      const xx = x(index - start), bar = shown[index - start], inProgress = index === bars.length
+      line(xx, top, xx, floor, '#9caabd', [4, 4])
+      line(left, hover.y, right, hover.y, '#9caabd', [4, 4])
+      const at = clamp(xx, 49, w - 49)
+      rectangle(at - 46, floor + 2, 92, 24, '#354355')
+      label(inProgress ? '진행 중' : stamp(bar.closeTime), at, floor + 14, '#f2f6fb')
+      tooltip(bar, price, xx > w * 0.5, inProgress, notes?.get(bar.time), indicators)
+    }
+  }
+
+  function requestPaint() {
+    if (pending) return
+    pending = requestAnimationFrame(() => { pending = 0; paint() })
+  }
+  function redraw() {
+    hover = null
+    paint()
+  }
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return
+    hover = {x: event.offsetX, y: event.offsetY}
+    requestPaint()
+  })
+  canvas.addEventListener('pointerleave', () => { hover = null; requestPaint() })
+  canvas.addEventListener('click', event => {
+    if (!hitTest || event.detail === 0) return
+    if(!settings.jump){
+      hover={x:event.offsetX,y:event.offsetY}
+      requestPaint()
+      return
+    }
+    const index = hitTest(event.offsetX, event.offsetY)
+    if (index != null && index < settings.bars.length && settings.jump) settings.jump(index)
+  })
+  if (typeof ResizeObserver === 'function') new ResizeObserver(redraw).observe(canvas)
+  else window.addEventListener('resize', redraw)
+  return {show(options) {
+    if (settings?.bars.at(-1)?.closeTime !== options.bars.at(-1)?.closeTime ||
+        settings?.minutes !== options.minutes || settings?.span !== options.span) hover = null
+    settings = options
+    paint()
+  }, redraw}
+})()

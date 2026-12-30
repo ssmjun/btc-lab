@@ -1,7 +1,7 @@
 const fs=require("fs"),vm=require("vm"),assert=require('node:assert/strict');
 const root=__dirname+'/../',files=['seed.js','replay.js','engine.js','graphics.js','model.js','insight.js','trend.js','report.js','signals.js','intraday.js','intraday-report.js','intraday-ui.js','settlement.js','event-report.js','event-ui.js','app.js'],src=files.map(f=>fs.readFileSync(root+f,'utf8')).join('\n;');
 const ctx=new Proxy({measureText:()=>({width:77})},{get:(o,k)=>o[k]||(()=>{})});
-const html=fs.readFileSync(root+'index.html','utf8'),el={};
+const html=fs.readFileSync(root+'research.html','utf8'),el={};
 for(const [,id] of html.matchAll(/ id="([^"]+)"/g))el[id]={value:'',id,style:{},dataset:{},innerHTML:'',addEventListener(){},checkValidity:()=>true,showModal(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},getContext:()=>ctx,clientWidth:900,clientHeight:412};
 Object.assign(el.fee,{value:'5'});el.slip.value='2';el.strategy.value='breakout';el.oos.value='0';
 const input=JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(root+'research/btc4h.json.gz')));

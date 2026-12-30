@@ -7,6 +7,8 @@ on:
       - '.github/workflows/pages.yml'
       - 'index.html'
       - 'style.css'
+      - 'overview.css'
+      - 'research.html'
       - '*.js'
   workflow_dispatch:
 
@@ -28,14 +30,14 @@ jobs:
       - name: Collect the dashboard and its browser assets
         run: |
           mkdir _site
-          cp index.html style.css _site/
+          cp index.html research.html style.css overview.css _site/
           # Only publish scripts referenced by the dashboard.
           python3 - <<'PY'
           import re
           import shutil
           from pathlib import Path
 
-          html = Path('index.html').read_text()
+          html = Path('index.html').read_text() + Path('research.html').read_text()
           scripts = re.findall(r'<script\s+src="([\w.-]+\.js)"', html)
           if not scripts:
               raise SystemExit("No dashboard scripts found")
