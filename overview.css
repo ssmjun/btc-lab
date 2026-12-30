@@ -194,3 +194,71 @@ form label{display:block;font-size:.92rem;color:#afbdd0;margin:12px 0}form input
 #tapeHint{white-space:normal;word-break:keep-all}
 @media(max-width:700px){#ticker{grid-template-columns:70px minmax(22px,1fr) 138px}}
 @media(max-width:365px){#ticker{grid-template-columns:63px minmax(15px,1fr) 126px;gap:5px}#ticker .fillTitle{font-size:.74rem}}
+
+/* Closed-bar evidence and explicitly conditional next-close analysis. */
+#synthesis{grid-template-columns:minmax(0,1.9fr) minmax(0,3fr)}
+#synthesis [hidden],#chartNav [hidden]{display:none!important}
+#tempo{font-size:.92rem;color:#d7dfec}
+#reason{word-break:keep-all}
+#scenarios #ifClose{padding:6px 0 2px}
+#ifShift{margin:0 clamp(12px,1.5vw,24px) 8px;min-height:24px;font-size:.86rem;line-height:1.45;justify-content:flex-start;text-align:left;color:#d4dfed;font-weight:480;flex-wrap:wrap;gap:1px 9px}
+#ifShift span{color:#abbdd4;border-bottom:1px dotted #8b97ac}
+#ifShift b.dim{color:#ffcb80}
+#contributions{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#0c121bcc;border-top:1px solid #2d3644;padding:9px 0}
+#contributions:empty{display:none}
+#contributions button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;white-space:normal;text-align:left;padding:1px clamp(10px,1.18vw,20px);gap:5px;border-left:1px solid #2a3340;min-width:0;font-size:.88rem;color:#d5dfec;letter-spacing:-.018em;line-height:1.25}
+#contributions button:first-child{border-left:0}
+#contributions button:hover{color:#ffc171;background:#202939}
+#contributions span{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+#contributions b{font-size:.99rem;font-variant-numeric:tabular-nums;letter-spacing:0}
+#contributions small{font-size:.81rem;color:#b1c0d5;line-height:1.35;font-weight:480;word-break:keep-all}
+.proofRow{display:grid;grid-template-columns:52px 1fr 45px;gap:5px;border-bottom:1px solid #26303e;align-items:center;padding:10px 0;font-size:.89rem;line-height:1.5}
+.proofRow span{color:#cdd8e8}
+.proofRow em{font-weight:700;font-style:normal;text-align:right}
+#content .explainRule{font-size:.9rem;color:#a7b5c7;background:#101620;border-radius:6px;padding:11px 12px}
+#plot canvas{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#plot canvas:active{cursor:grabbing}
+#chartNav{padding:4px 18px 1px;gap:6px 10px;flex-wrap:wrap}
+#windowHelp,#windowHint{font-weight:450;font-size:.82rem;color:#96aac1}
+#windowHelp{border-bottom:1px dotted #53677e;min-height:22px}
+#windowHelp:hover{color:var(--accent)}
+#windowHint{color:#f6c782;font-variant-numeric:tabular-nums;word-break:keep-all}
+.navButtons{gap:0;border:1px solid #324154;border-radius:7px;overflow:hidden;background:#111924}
+.navButtons button{min-width:34px;min-height:30px;color:#dbe6f4;font-size:.91rem;padding:0 6px}
+.navButtons button:hover:not(:disabled){background:#253344;color:#ffbf60}
+.navButtons #plus,.navButtons #minus{font-weight:550;font-size:1.24rem}
+.navButtons #minus,.navButtons #rightEdge{border-left:1px solid #344050}
+.navButtons #zoomSize{min-width:55px;font-variant-numeric:tabular-nums;font-size:.85rem;color:#bdcde2}
+.navButtons #rightEdge{padding:0 11px;font-size:.84rem}
+#chartNav.panned #rightEdge{background:#3c2b1d;color:#ffcb7d}
+.touchHint{display:none}
+@media(pointer:coarse){.touchHint{display:inline}.mouseHint{display:none}}
+@media(max-width:1010px){
+ #synthesis{grid-template-columns:1fr}
+ #contributions{grid-template-columns:repeat(3,1fr);padding:0}
+ #contributions button{padding:9px 15px;gap:3px}
+ #contributions button:nth-child(4){border-left:none}
+ #contributions button:nth-child(n+4){border-top:1px solid #2a3340}
+}
+@media(max-width:700px){
+ #scenarios #ifClose{padding:7px 0 2px}
+ #ifShift{white-space:normal;font-size:.81rem}
+ #contributions button{padding:7px 10px}
+ #contributions span{font-size:.79rem}
+ #contributions b{font-size:.86rem}
+ #contributions small{font-size:.76rem}
+ #chartNav{padding:4px 10px}
+ .navButtons button{min-height:34px}
+}
+@media(max-width:540px){
+ #contributions{grid-template-columns:repeat(2,1fr)}
+ #contributions button:nth-child(odd){border-left:0}
+ #contributions button:nth-child(4){border-left:1px solid #2a3340}
+ #contributions button:nth-child(3){border-top:1px solid #2a3340}
+ #contributions button{padding:7px 12px}
+ #chartNav{justify-content:center}
+ .navButtons{width:100%;margin:0}
+ .navButtons button{flex:1;min-height:36px}
+ .navButtons #rightEdge{flex:1.55;min-width:70px}
+ #windowHelp,#windowHint{font-size:.78rem}
+}

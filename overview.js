@@ -26,7 +26,6 @@ const num=Number.isFinite, STEP=900000, periods=[20,60,120,240]
 const palette=['#ffb752','#72a8ff','#be98fc','#f472b6']
 const overlays=[...periods.map((n,i)=>['ma'+n,'MA '+n,palette[i]]),['vwap','VWAP','#5bd7e9'],['range','20봉 범위','#afc3da'],['volume','거래량','#9eb3c7'],['rsi','RSI','#d2b1ff'],['divergence','다이버전스','#88cabd']]
 const visible=new Set(overlays.map(l=>l[0]).filter(k=>k!=='vwap'))
-const spans=[24,48,72,96,144,192,288]
 const mapSymbols=fn=>Object.fromEntries(symbols.map(s=>[s,fn(s)]))
 const diff=(a,b)=>num(a)&&num(b)&&b>0?(a/b-1)*100:null
 const labelPct=(n,d=2)=>num(n)?pct(n,d):'—'
@@ -34,7 +33,7 @@ const multiple=n=>num(n)?fmt(n)+'배':'—'
 const ceiling=(v,min=0,max=100)=>Math.min(max,Math.max(min,v))
 const green='#38d5ac',red='#ff7385',blue='#7fafff',amber='#ffb752'
 const byTone=n=>n>0?green:n<0?red:'#b4c0cf'
-let pair='BTCUSDT',minutes=15,zoom=window.innerWidth<600?1:3,cutoff=null,series,flows={},source='saved',liveWanted=false,notice='',epoch=0
+let pair='BTCUSDT',minutes=15,cutoff=null,series,flows={},source='saved',liveWanted=false,notice='',epoch=0
 let view,anchor,inflight={},base,runTimer,flowTimer,flowAt=0,updated=0,failed=false,transport='',type='sma',alertData=null
 try{const pref=JSON.parse(localStorage.getItem('note.view.v4'));if(pref){if(symbols.includes(pref.pair))pair=pref.pair;if(frames.includes(pref.minutes))minutes=pref.minutes;if(pref.type==='ema')type='ema';if(Array.isArray(pref.visible)){visible.clear();pref.visible.forEach(k=>visible.add(k))}}}catch{}
 function remember(){try{localStorage.setItem('note.view.v4',JSON.stringify({pair,minutes,type,visible:[...visible]}))}catch{}}
@@ -330,16 +329,13 @@ function chart(){
   html('quote',coin(pair)+'<h2>'+slug(pair)+'<small> / USDT</small></h2><b>'+price(mark()??b.close)+'</b><span class="basis">'+(live?'진행 중 · 직전 종가 '+price(b.close):settling()?'최근 체결 · 봉 전환 중':mark()!=null?'진행가 · 이력 동기화 중':'마감 종가')+'</span>')
   $$('[data-min]').forEach(el=>{el.classList.toggle('on',+el.dataset.min===minutes);el.setAttribute('aria-pressed',+el.dataset.min===minutes)})
   html('legend',overlays.map(([key,label,color])=>'<button style="color:'+color+'" data-line="'+key+'" aria-pressed="'+visible.has(key)+'" class="'+(visible.has(key)?'':'off')+'"><i></i>'+label+'</button>').join(''))
-  const span=spans[zoom]
-  IndicatorChart.show({bars,span,price,visible,jump:cutoff||!liveWanted?jump:null,minutes,live,projected:provisional(live),guides:guides()})
+  IndicatorChart.show({bars,...viewportOptions(),price,visible,jump:cutoff||!liveWanted?jump:null,minutes,live,projected:provisional(live),guides:guides()})
   const min=firstIndex(),max=series[pair][minutes].length-1,i=bars.length-1
   $('cursor').min=min;$('cursor').max=max;$('cursor').value=i
   $('cursor').setAttribute('aria-valuetext',kst(b.closeTime,true)+' 마감')
   $('prev').disabled=i<=min;$('next').disabled=i>=max;$('latest').disabled=cutoff===null&&i<=min
   $('latest').textContent=cutoff?'최신 봉':'복기'
   $('latest').title=cutoff?'최신 봉으로 돌아가기':'직전 마감봉에서 복기 시작'
-  $('minus').disabled=zoom===spans.length-1||span>=bars.length
-  $('plus').disabled=zoom===0
   $('when').textContent=kst(b.closeTime)+' 마감'
 }
 function compare(){
@@ -386,39 +382,42 @@ function details(){
   const fields=[['시가',price(b.open)],['고가',price(b.high)],['저가',price(b.low)],['종가',price(b.close)],['거래량 · '+slug(pair),fmt(b.volume)],['ATR 14',price(b.atr)],...periods.map(n=>[type.toUpperCase()+' '+n,price(b['ma'+n])]),['VWAP',price(b.vwap)],['상단까지 변화율',labelPct(diff(b.priorHigh,b.close))],['하단까지 변화율',labelPct(diff(b.priorLow,b.close))],['윗꼬리',fmt(b.upperWickRatio*100,1)+'%'],['몸통',fmt(b.bodyRatio*100,1)+'%'],['아랫꼬리',fmt(b.lowerWickRatio*100,1)+'%']]
   html('raw',fields.map(([name,v])=>'<div class="rawval"><small>'+name+'</small><b>'+v+'</b></div>').join(''))
 }
-let overview,interpretation
+let overview,interpretation,decision
 const marketStale=()=>liveWanted&&!cutoff&&(!fresh()||!aligned(pair,15)||base.venue!==selected)
 const timeLabel=t=>kst(t).slice(-5)
 function summarize(){
  const b=current(),previous=view[15].findLast(v=>v.closeTime===b.closeTime-3600000)
  interpretation=Insights.read(view[minutes],{type,minutes,digits:dec[slug(pair)],flow:Flow.read(flows[pair],b.closeTime),change1h:diff(b.close,previous?.close)})
  overview=Timeframes.read(view,{anchor,digits:dec[slug(pair)],type})
- const q=overview
+ decision=Evidence.read(view,{anchor,digits:dec[slug(pair)],type,flow:flows[pair]})
+ const q=decision
  const pending=liveWanted&&!cutoff&&(base.venue!==selected||!aligned(pair,15)||source==='saved'&&!streaming())
  const tag=cutoff?'복기':!liveWanted?'저장본':marketStale()?'직전 자료':'마감 기준'
  const headline=$('synthesis')
  const unavailable=!q.ready||pending
- headline.dataset.direction=unavailable?'flat':tone(q.core)
+ headline.dataset.direction=unavailable?'flat':tone(q.dir)
  $('scope').textContent=slug(pair)+' 종합 관점'
  $('basisTime').textContent=pending?'마감 확인 중':tag+' · '+kst(anchor)+' KST'
- $('stance').className=unavailable?'dim':q.core?tone(q.core):'accent'
+ $('stance').className=unavailable?'dim':q.dir?tone(q.dir):'accent'
  $('stance').textContent=pending?'동기화 중':q.title
- $('tempo').textContent=unavailable?'':q.timing
+ $('tempo').textContent=unavailable?'':pts(q.score)+'점 · '+q.timing
  $('reason').textContent=pending?'선택한 거래소의 15분·1시간·4시간 마감 봉을 맞추고 있습니다.':q.why
- $('method').textContent=type.toUpperCase()+' 20'
+ evidenceView(unavailable)
  $('frameBias').innerHTML=unavailable?'':q.rows.map(row=>{
    const m=row.minutes,d=row.dir
-   return '<button data-horizon="'+m+'" aria-pressed="'+(m===minutes)+'" title="'+names[m]+'봉 차트 보기 · '+timeLabel(row.closeTime)+' 마감">'+names[m]+' <b class="'+tone(d)+'">'+(d>0?'강세':d<0?'약세':'중립')+'</b></button>'
+   return '<button data-horizon="'+m+'" aria-pressed="'+(m===minutes)+'" title="'+names[m]+'봉 차트 보기 · '+timeLabel(row.closeTime)+' 마감">'+names[m]+' <b class="'+tone(d)+'">'+(d>0?'강세':d<0?'약세':'혼조')+'</b></button>'
  }).join('')
  const active=!cutoff&&liveWanted&&!marketStale()
- html('closeRules',unavailable?'':q.levels.map((l,i)=>{
+ html('closeRules',unavailable?'':overview.levels.map((l,i)=>{
    const up=l.op==='gte',frame=l.both?'1·4시간':names[l.m]
    const label=frame+' '+timeLabel(l.when)+' 마감',clause=price(l.value)+(up?' 이상':' 이하')
    const action=active?'<button class="ruleAlarm" aria-label="'+label+' '+clause+' 알림 설정" title="해당 봉 마감 알림" data-rule="'+i+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 21h4"/></svg></button>':''
-   const color=l.title.includes('해제')?'accent':up?'up':'down'
-   return '<div class="closeRule'+(i===1&&!q.same?' keyRule':'')+'"><div class="ruleTime"><span>'+label+'</span>'+action+'</div><b class="ruleValue">'+price(l.value)+' <small>'+(up?'이상':'이하')+'</small></b><strong class="'+color+'">'+l.title+'</strong><span class="ruleGap" id="distance'+i+'"></span></div>'
+   const color=up?'up':'down'
+   const touch=l.m===60&&!l.both&&overview.core
+   const ruleTitle=type.toUpperCase()+' 20 '+(touch?(up?'이상':'이하'):l.both?(up?'동시 상회':'동시 하회'):up?'상회':'하회')
+   return '<div class="closeRule'+(i===1&&!overview.same?' keyRule':'')+'"><div class="ruleTime"><span>'+label+'</span>'+action+'</div><b class="ruleValue">'+price(l.value)+' <small>'+(up?'이상':'이하')+'</small></b><strong class="'+color+'">'+ruleTitle+'</strong><span class="ruleGap" id="distance'+i+'"></span></div>'
  }).join(''))
- $('compareNote').textContent=unavailable?'마감 조건은 세 시간봉의 기준 시각을 맞춘 뒤 표시합니다.':q.compare
+ $('compareNote').textContent=unavailable?'마감 조건은 세 시간봉의 기준 시각을 맞춘 뒤 표시합니다.':q.rows.map(r=>r.name+' '+(r.dir>0?'강세':r.dir<0?'약세':'혼조')).join(' · ')+' — '+q.why+' 수급은 세 주기에 중복하지 않고 종합에 한 번 반영합니다.'
  $('maNote').textContent=interpretation.moving
  $('spreadNote').textContent=interpretation.spread
  $('momentumNote').textContent=interpretation.momentum
@@ -428,15 +427,16 @@ function summarize(){
 }
 function ruleStatus(){
  const v=marketStale()||source==='saved'&&!streaming()?null:mark(pair,15)
- const candidate=Timeframes.preview(overview,v)
+ const candidate=Evidence.preview(decision,v)
  const show=!!candidate&&!!liveBar(pair,15)&&candidate.when>Date.now()
  $('ifClose').hidden=!show
  if(show){
-   const text='현재가로 '+timeLabel(candidate.when)+' 마감 시'
+   const text='현재가로 '+timeLabel(candidate.when)+' 마감 가정'
    if($('ifWhen').textContent!==text)$('ifWhen').textContent=text
-   if($('ifOutcome').textContent!==candidate.title){
-     $('ifOutcome').textContent=candidate.title
-     $('ifOutcome').className=candidate.core?tone(candidate.core):'accent'
+   const label=candidate.title+' ('+pts(candidate.score)+'점)'
+   if($('ifOutcome').textContent!==label){
+     $('ifOutcome').textContent=label
+     $('ifOutcome').className=candidate.dir?tone(candidate.dir):'accent'
    }
  }
  for(const [i,l] of (overview?.levels||[]).entries()){
@@ -461,18 +461,48 @@ $('closeRules').onclick=e=>{
  if(l&&l.when>Date.now()&&liveBar(pair,l.m))openAlert(l)
  else modal('마감 조건 갱신 중','<p>해당 시간봉의 새 시세를 확인한 뒤 다시 알림을 설정할 수 있습니다.</p>')
 }
-$('method').onclick=()=>{
- const levels=overview.ready&&!marketStale()?overview.rows.map(row=>{
-  const d=row.slope
-  return '<div class="record row"><b>'+names[row.minutes]+'봉</b><span>'+timeLabel(row.closeTime)+' 종가 '+price(row.price)+'</span><span>20선 '+price(row.line)+' · '+(d>0?'상승':d<0?'하락':'보합')+'</span></div>'
- }).join(''):''
- modal('종합 관점 읽기','<p>종가가 선택한 '+type.toUpperCase()+' 20보다 높으면 강세, 낮으면 약세, 같으면 중립입니다. 1시간과 4시간이 나란히 강세면 상승 우세, 나란히 약세면 하락 우세입니다. 두 봉이 엇갈리거나 한쪽이 중립이면 관망합니다.</p>'+levels+
-  '<p>15분봉은 추세를 따라가는지, 반등이나 조정인지 구분합니다. 기울기는 3봉 전 20선과 비교합니다. 단일 봉의 돌파·다이버전스 해석은 종합 방향과 다를 수 있습니다.</p>'+
-  '<h3>어느 가격에서 바뀌나요?</h3><p>다음 봉의 이평 변화까지 반영합니다. 다음 종가가 20선과 일치하는 가격은 SMA에서 최근 19개 종가의 평균, EMA에서 마지막 확정 20선입니다. 종가가 이 선에 닿으면 기존 우세가 풀리고, 반대쪽으로 넘어가야 그 봉의 방향이 바뀝니다.</p>'+
-  '<p>가격은 거래 단위에 맞춘 이상·이하 조건입니다. 1시간·4시간이 동시에 마감할 때는 두 조건을 함께 계산합니다. 제시한 상·하단 사이에서는 관망합니다. 현재가로 조건에 도달해도 종가 확인 전까지 판정을 유지합니다.</p>'+
-  '<p>표시한 시각은 한국시간이며 관점은 추세를 비교하는 규칙입니다. 매매 확률이나 수익 예측이 아닙니다.</p>')
+const pts=n=>(n>0?'+':'')+n.toFixed(1)
+const factorRule={
+ trend:'각 시간봉에서 종가가 20선 위면 +1.5, 아래면 −1.5입니다. 20선 기울기, 20·60선 순서와 120·240선 순서에 각각 ±0.5를 더합니다.',
+ structure:'종가가 VWAP 위면 +1, 아래면 −1입니다. 직전 20봉의 고점 돌파는 +1.5, 저점 이탈은 −1.5입니다.',
+ gap:'20선에서 1 ATR 이상 떨어지면 0.5점, 2 ATR 이상이면 1.5점만큼 그 방향의 점수를 줄입니다. 이격만으로 반대 방향을 확정하지 않습니다.',
+ divergence:'가격의 저점과 RSI가 반대로 움직이면 상승, 고점과 RSI가 반대로 움직이면 하락 신호를 확인합니다. 두 봉 뒤 확정하며 0~3봉 전은 ±2, 4~10봉 전은 ±1입니다. 무효화된 신호는 제외합니다. 가중 평균의 두 배를 ±2로 제한합니다.',
+ volume:'직전 20봉 평균 거래량과 비교합니다. 몸통이 봉 전체의 20% 이상이며 상대 거래량이 1.00배 이상이면 양봉 +1, 음봉 −1입니다. 1.5배부터 두 배로 반영합니다.',
+ flow:'마지막 15분봉 네 개의 체결 수량을 합산합니다. 한쪽 호가에 55% 이상 체결되고 가격 방향이 일치하면 해당 방향에 1점, 어긋나면 0.5점을 줄입니다. 같은 한 시간 동안 미결제약정이 늘면 가격 방향에 1점, 줄면 0.5점을 줄입니다. 보합 또는 누락은 0점입니다. 정산 펀딩률은 참고용입니다.'
 }
-
+const whatIf='<h3>다음 종가만 바꿔 보면</h3><p>다음 15분봉과 동시에 마감하는 모든 봉의 종가를 바꿔 20선 위치와 직전 20봉 돌파, 현재 확정 VWAP 위아래를 다시 계산합니다. 이평 배열·기울기와 이격, 다이버전스, 거래량, 수급은 최근 확정값에 고정합니다. 실제 마감 때는 모두 갱신되므로 결과가 달라질 수 있습니다.</p>'
+const how='<h3>관점은 어떻게 정하나요?</h3><p>15분·1시간·4시간 순으로 1배·2배·3배의 가중치를 두고 각 항목의 평균을 냅니다. 수급은 최근 한 시간만 한 번 반영합니다. 점수를 더해 +2.5 이상이면 상승, −2.5 이하면 하락을 검토합니다. 이격이나 감점 외에 같은 방향을 지지하는 항목이 두 개 이상이어야 우세로 표시합니다. 나머지는 관망입니다.</p><p>점수는 판단을 설명하기 위해 정한 규칙입니다. 수익률이나 적중 확률을 의미하지 않습니다. 자료가 없는 항목은 0점이며 거래소가 마감 수급을 늦게 제공하면 같은 시각의 판단이 보완됩니다.</p>'
+function evidenceView(unavailable){
+ const s=decision
+ $('contributions').innerHTML=unavailable?'':s.factors.map(f=>
+   '<button type="button" data-factor="'+f.id+'" aria-haspopup="dialog"><span>'+f.name+'<b class="'+tone(f.points)+'">'+(f.available?pts(f.points):'—')+'</b></span><small>'+f.summary+'</small></button>'
+ ).join('')
+ const at=timeLabel(anchor+STEP)
+ $('ifShift').innerHTML=unavailable?'':'<span>'+at+' 종가만 바꾸면</span> '+(s.switches.length?s.switches.map(l=>
+    '<b class="'+tone(l.dir)+'">'+price(l.value)+(l.op==='gte'?' 이상':' 이하')+' → '+l.title+'</b>').join(' · ')+
+    (s.switches.length===2&&Math.round((s.switches[1].value-s.switches[0].value)*10**s.digits)===1?'':'<span class="elseWait">그 외 관망</span>'):
+    '<b>'+s.fixedScenario.title+(s.fixedScenario.dir===s.dir?' 유지 · 다른 근거 확인':' 전환 예상')+'</b>')
+ $('ifShift').hidden=unavailable
+ $('method').textContent='판단 기준'
+ $('method').disabled=unavailable
+}
+function breakdown(id){
+ const s=decision
+ if(!s?.ready)return
+ const tag='<p>'+slug(pair)+' · '+kst(s.anchor,true)+' KST 마감 · '+type.toUpperCase()+'</p>'
+ const detail=f=>'<h3>'+f.name+' <span class="'+tone(f.points)+'">'+(f.available?pts(f.points)+'점':'자료 없음')+'</span></h3>'+
+    (f.id==='flow'?'<p>'+f.detail+'</p>':s.rows.map(r=>'<div class="proofRow"><b>'+r.name+'</b><span>'+r.txt[f.id]+'</span><em class="'+tone(r.points[f.id])+'">'+pts(r.points[f.id])+'</em></div>').join(''))+
+    '<p>'+f.note+'</p><p class="explainRule">'+factorRule[f.id]+'</p>'
+ const f=s.factors.find(x=>x.id===id)
+ modal(f?f.name+' · 종합에 미친 영향':'종합 관점 · '+s.title+' '+pts(s.score)+'점',tag+(f?detail(f)+how:
+   how+whatIf+'<h3>'+type.toUpperCase()+' 20 마감 기준</h3><p>알림이 붙은 가격은 각 20선의 다음 교차 조건입니다. SMA는 최근 19개 종가의 평균, EMA는 직전 20선이 경계입니다. 선과 같은 가격에서는 중립이고, 반대쪽으로 넘어가면 해당 봉의 20선 위치만 바뀝니다.</p>'+s.factors.map(detail).join('')))
+}
+$('method').onclick=()=>breakdown()
+$('ifShift').onclick=()=>modal('종가만 바꾼 마감 가정',whatIf+how)
+$('contributions').onclick=e=>{
+ const b=e.target.closest('[data-factor]')
+ if(b)breakdown(b.dataset.factor)
+}
 function paint(){
   modeKey=viewKey()
   anchor=cutoff??latest()
@@ -480,9 +510,9 @@ function paint(){
     const list=series[pair][m]
     return [m,cutoff?list.slice(0,endIndex(list,anchor)+1):list]
   }))
-  const focused=document.activeElement?.closest?.('[data-line],[data-pair],[data-frame],[data-horizon],[data-rule]')
+  const focused=document.activeElement?.closest?.('[data-line],[data-pair],[data-frame],[data-horizon],[data-rule],[data-factor]')
   prepareLevels();status();summarize();marketTiles();drawTape(true);chart();readout();dayView();compare();drawFlow();details();distances();remember()
-  if(focused)for(const key of ['line','pair','frame','horizon','rule'])if(focused.dataset[key])document.querySelector('[data-'+key+'="'+focused.dataset[key]+'"]')?.focus({preventScroll:true})
+  if(focused)for(const key of ['line','pair','frame','horizon','rule','factor'])if(focused.dataset[key])document.querySelector('[data-'+key+'="'+focused.dataset[key]+'"]')?.focus({preventScroll:true})
 }
 function jump(i){
   const seriesForFrame=series[pair][minutes]
@@ -499,11 +529,28 @@ $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
 $('resume').onclick=()=>{cutoff=null;paint()}
 $('latest').onclick=()=>cutoff?$('resume').click():step(-1)
 $('cursor').oninput=e=>jump(Number(e.target.value))
-$('minus').onclick=()=>{zoom=ceiling(zoom+1,0,spans.length-1);chart()}
-$('plus').onclick=()=>{zoom=ceiling(zoom-1,0,spans.length-1);chart()}
-document.querySelector('canvas').onkeydown=e=>{
-  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+const initialSpan=window.innerWidth<600?48:96
+function syncViewport(v){
+  $('plus').disabled=!v.canZoomIn
+  $('minus').disabled=!v.canZoomOut
+  $('panBack').disabled=!v.canPanLeft
+  $('panForward').disabled=!v.canPanRight
+  $('rightEdge').disabled=v.atLatest
+  $('rightEdge').textContent=cutoff?'복기 시점':'최신으로'
+  $('chartNav').classList.toggle('panned',!v.atLatest)
+  $('zoomSize').textContent=v.span+'봉'
+  $('windowHint').hidden=v.atLatest
+  $('windowHint').textContent=v.atLatest?'':'차트 '+kst(v.from)+' – '+kst(v.to)+' · 지표는 '+kst(anchor)+' 기준'
+  $('windowHelp').hidden=!v.atLatest
 }
+const viewportOptions=()=>({span:initialSpan,key:[pair,minutes,base.venue,cutoff??'current'].join('/'),onViewport:syncViewport})
+$('plus').onclick=()=>IndicatorChart.zoom(1)
+$('minus').onclick=()=>IndicatorChart.zoom(-1)
+$('panBack').onclick=()=>IndicatorChart.pan(-1)
+$('panForward').onclick=()=>IndicatorChart.pan(1)
+$('rightEdge').onclick=()=>IndicatorChart.latest()
+$('zoomSize').onclick=()=>IndicatorChart.reset()
+$('windowHelp').onclick=()=>modal('차트 이동과 확대','<h3>원하는 구간으로 이동</h3><p>차트를 누른 채 좌우로 끌거나 트랙패드로 가로 스크롤하세요. 키보드의 좌우 방향키와 Shift + 휠도 사용할 수 있습니다. 휴대폰에서는 한 손가락으로 미세요.</p><h3>확대와 축소</h3><p>원하는 봉 위에서 휠을 굴리거나 두 손가락을 벌리고 오므리세요. 봉 개수 버튼이나 0 키로 처음 배율로 돌아갑니다. 실시간 차트에서는 더블클릭도 가능합니다.</p><h3>과거 봉 보기</h3><p>차트를 이동해도 지표와 종합 관점의 기준 시각은 유지됩니다. 기준까지 바꾸려면 아래 복기 슬라이더를 사용하세요. 최신으로 버튼이나 End 키로 오른쪽 끝에 돌아갑니다.</p>')
 $('legend').onclick=e=>{
   const key=e.target.closest('[data-line]')?.dataset.line
   if(!key)return
@@ -540,7 +587,7 @@ $('fillInfo').onclick=()=>{
     '<h3>같은 구간의 가격 변화 '+(d.move===''?'—':labelPct(move,3))+'</h3><p>'+note+'</p>'+fillGuide)
 }
 $('help').onclick=()=>modal('지표 읽기',
-  '<h3>종합 관점과 개별 봉 해석</h3><p>종합은 1시간과 4시간 종가의 20선 위아래로 정하고 15분으로 반등·조정을 구분합니다. 상단의 SMA 20 또는 EMA 20을 누르면 기준을 볼 수 있습니다. 다음 봉의 20선 변화를 반영하므로 지금 표시된 이평값과 다를 수 있습니다. 차트 옆 돌파·이탈 무효는 직전 20봉 고저를 기준으로 합니다. 이평선 기준의 강세·약세 해제는 상단과 같은 다음 봉의 20선을 씁니다.</p>'+
+  how+whatIf+'<p>각 근거를 누르면 시간봉별 값과 점수를 확인할 수 있습니다. 시간봉 버튼은 해당 봉의 차트와 해석만 바꿉니다. 알림 가격은 20선의 다음 마감 조건입니다. 같은 종가라도 다른 근거가 바뀌면 종합 관점은 달라질 수 있습니다.</p>'+
   '<p>이평 이격을 ATR 14로 나눠 0.25배 이내를 근접, 2배 이상을 큰 이격으로 표시합니다. 호가별 체결 비중은 어느 한쪽이 55% 이상일 때 그 가격에 체결이 몰렸다고 표시합니다.</p>'+
   '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
   '<h3>직전 20봉의 경계</h3><p>선택한 봉을 제외한 직전 20봉의 최고가와 최저가입니다. 종가가 범위 밖에서 끝나야 돌파나 이탈로 표시합니다. 꼬리만 경계를 넘고 돌아온 경우는 따로 표시합니다. 차트 위 지표 이름을 누르면 각 선을 숨기거나 켤 수 있습니다.</p>'+
@@ -551,13 +598,13 @@ $('help').onclick=()=>modal('지표 읽기',
   '<h3>오늘의 기준선</h3><p>한국시간 09시에 하루를 나눕니다. 전일 고가와 저가는 직전 하루의 마감된 15분봉 96개에서 구하고, 당일 시가는 첫 봉의 시가입니다. 가장 가까운 가격을 강조하고, 각 가격까지의 거리와 선택한 시간봉의 ATR 14 대비 거리를 표시합니다. 기준선을 눌러 알림을 설정할 수 있습니다.</p>'+
   '<h3>거래량 흐름</h3><p>거래량 PVO는 (거래량 EMA 12 ÷ 거래량 EMA 26 − 1) × 100입니다. 양수는 단기 거래량이 더 많다는 뜻입니다. 가격의 방향과는 별개입니다.</p>'+
   '<h3>참고한 공개 프로젝트</h3><p class="sourceLinks"><a href="https://github.com/joshyattridge/smart-money-concepts" target="_blank" rel="noopener noreferrer">Smart Money Concepts · 전일 고저</a><a href="https://github.com/mehmeterenyasar/tradingview-key-levels-indicator" target="_blank" rel="noopener noreferrer">Key Levels · 기준선 표시</a><a href="https://github.com/Kepani/vwap-liquidity-indicator" target="_blank" rel="noopener noreferrer">VWAP Liquidity Sweep · 이탈 후 복귀</a><a href="https://github.com/bukosabino/ta" target="_blank" rel="noopener noreferrer">ta · 거래량 PVO</a></p>'+
-  '<h3>데이터 범위</h3><p>OKX 또는 바이낸스의 USDT 무기한 선물 공개 자료입니다. 종목과 시간대를 바꿔도 선택한 거래소를 유지합니다. OKX의 호가별 체결 비중은 두 호가의 체결량 합계가 마감 거래량과 일치할 때 표시합니다. 저장본은 OKX 자료입니다. 이 데모는 브라우저에서 거래소로 직접 연결합니다. OKX의 과거 수급은 브라우저 조회가 제한되어 실시간 화면에 현재 미결제약정과 시각을 따로 표시합니다. 복기에 현재 수치는 포함되지 않습니다. 스트리밍은 거래소에서 새 체결과 캔들이 올 때마다 갱신합니다. 연결이 끊기면 주기 조회로 전환합니다. 연결 지연 시 마지막 확인 자료를 유지합니다. 보조 자료가 없거나 계산 기간이 짧으면 해당 값이 비어 있습니다. 관점은 공개 시세에 조건을 적용한 가설입니다. 현재 봉의 종가와 20선 기울기, 상위 시간대, 거래량과 수급, 확정 다이버전스를 종합합니다. 기준 가격은 해당 마감 시점에 고정합니다.</p>')
+  '<h3>데이터 범위</h3><p>OKX 또는 바이낸스의 USDT 무기한 선물 공개 자료입니다. 종목과 시간대를 바꿔도 선택한 거래소를 유지합니다. OKX의 호가별 체결 비중은 두 호가의 체결량 합계가 마감 거래량과 일치할 때 표시합니다. 저장본은 OKX 자료입니다. 이 데모는 브라우저에서 거래소로 직접 연결합니다. OKX의 과거 수급은 브라우저 조회가 제한되어 실시간 화면에 현재 미결제약정과 시각을 따로 표시합니다. 복기에 현재 수치는 포함되지 않습니다. 스트리밍은 거래소에서 새 체결과 캔들이 올 때마다 갱신합니다. 연결이 끊기면 주기 조회로 전환합니다. 연결 지연 시 마지막 확인 자료를 유지합니다. 보조 자료가 없거나 계산 기간이 짧으면 해당 값이 비어 있습니다. 관점은 공개 시세에 조건을 적용한 가설입니다. 세 시간봉의 마감 자료와 같은 시각의 수급을 종합합니다. 기준 가격은 해당 마감 시점에 고정합니다.</p>')
 $('json').onclick=()=>{
   const packets=mapSymbols(s=>Object.fromEntries(frames.map(m=>{
     const a=series[s][m],b=a[endIndex(a,anchor)]
     return [m,{...b,...Flow.read(flows[s],b.closeTime)}]
   })))
-  const payload={symbol:pair,combined:overview,nextClosePreview:$('ifClose').hidden?null:Timeframes.preview(overview,mark(pair,15)),interpretation,source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:singleOutlook(),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
+  const payload={symbol:pair,combined:decision,ma20:{levels:overview.levels,rows:overview.rows},nextClosePreview:$('ifClose').hidden?null:Evidence.preview(decision,mark(pair,15)),interpretation,source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:singleOutlook(),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
   modal('마감봉 지표 JSON','<div class="row"><b>'+pair+' · '+names[minutes]+'</b><button id="save" class="outline end">두 종목 저장</button></div><pre id="packet"></pre>')
   $('packet').textContent=JSON.stringify(packets[pair][minutes],null,2)
   $('save').onclick=()=>{
@@ -624,7 +671,7 @@ $('maType').onclick=e=>{
 }
 function toggleExpand(){
  const expanded=document.querySelector('.chart').classList.toggle('big')
- document.body.classList.toggle('wide',expanded);$('expand').setAttribute('aria-label',expanded?'확대 해제':'차트 확대');IndicatorChart.redraw()
+ document.body.classList.toggle('wide',expanded);$('expand').setAttribute('aria-label',expanded?'큰 화면 닫기':'큰 화면으로 보기');IndicatorChart.redraw()
 }
 $('expand').onclick=toggleExpand
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('wide')&&!$('modal').open)toggleExpand()})
@@ -636,7 +683,7 @@ $('state').onclick=()=>{
 }
 function viewKey(){
  const push=streaming()
- return [pair,minutes,source,base.venue,cutoff,push,!!settling(),!!liveBar(),restFresh()&&!push,mark()!=null].join('|')
+ return [pair,minutes,source,base.venue,cutoff,aligned(pair,15),push,!!settling(),!!liveBar(),restFresh()&&!push,mark()!=null].join('|')
 }
 function showPrice(el,value){
  if(!el||el.textContent===value)return
@@ -678,7 +725,7 @@ function repaint(){
    const hit=t.op==='gt'?value>limit:t.op==='lt'?value<limit:t.op==='gte'?value>=limit:value<=limit
    el.firstChild.nodeValue=(hit?'충족 중 · 마감 대기':'현재가에서 '+labelPct(diff(limit,value)))+' '
  })
- IndicatorChart.show({bars:view[minutes],span:spans[zoom],price,visible,jump:null,minutes,live:b,projected,guides:guides()})
+ IndicatorChart.show({bars:view[minutes],...viewportOptions(),price,visible,jump:null,minutes,live:b,projected,guides:guides()})
 }
 function queuePaint(){
  if(repaintTimer!=null||document.hidden||cutoff)return

@@ -15,6 +15,55 @@ const IndicatorChart = (() => {
   const quantity = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2})
   const compactVolume = new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 2})
   let settings, hover, hitTest, pending
+  // Null follows the newest candle. Otherwise pin the left edge by *time*
+  // (including fractions of a candle) across appends and rolling REST windows.
+  let pinned = null, zoomSpan = null, layout, lastViewport
+  const pointers = new Map()
+  let moved = false
+  const gutter = 2.5 // permanent room for an optional live bar + breathing room
+
+  function viewport() {
+    const {bars, minutes, span} = settings
+    const min = Math.min(8, bars.length), max = bars.length
+    const width = clamp(zoomSpan ?? span, min, max)
+    const latest = max - width
+    const origin = bars[0].time, step = minutes * 60000
+    const first = pinned === null ? latest : clamp((pinned - origin) / step, 0, latest)
+    return {min, max, width, latest, first, origin, step}
+  }
+
+  // 'anchor' is a position within the plot. Shifting the left edge by the
+  // change in width times this fraction keeps that point under the cursor.
+  function navigate(factor, anchor, delta = 0) {
+    if (!layout || !settings?.bars.length) return
+    const v = viewport()
+    const width = clamp(v.width * factor, v.min, v.max)
+    const first = clamp(v.first + (v.width - width) * (anchor ?? (pinned === null ? 1 : 0.5)) + delta,
+      0, v.max - width)
+    if (factor !== 1) zoomSpan = width
+    pinned = first >= v.max - width - 1e-7 ? null : v.origin + first * v.step
+    hover = null
+    requestPaint()
+  }
+
+  function zoom(direction) { navigate(0.8 ** direction) }
+  function pan(direction) {
+    if (settings?.bars.length) navigate(1, 0, direction * viewport().width / 4)
+  }
+  function latest() { pinned = null; redraw() }
+  function reset() { zoomSpan = null; latest() }
+
+  function notifyViewport(v, from, to) {
+    if (!settings.onViewport) return
+    const info = {
+      span: Math.round(v.width), from, to, atLatest: pinned === null,
+      canZoomIn: v.width > v.min, canZoomOut: v.width < v.max,
+      canPanLeft: v.first > 0, canPanRight: pinned !== null
+    }
+    if (lastViewport && Object.keys(info).every(key => lastViewport[key] === info[key])) return
+    lastViewport = info
+    settings.onViewport(info)
+  }
 
   function line(x1, y1, x2, y2, color, dash = [], width = 1) {
     ctx.beginPath()
@@ -156,6 +205,7 @@ const IndicatorChart = (() => {
 
   function paint() {
     hitTest = null
+    layout = null
     tip.hidden = true
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!settings || w < 150 || h < 160 || !ctx) return
@@ -167,17 +217,21 @@ const IndicatorChart = (() => {
     }
     ctx.setTransform(px / w, 0, 0, py / h, 0, 0)
     ctx.clearRect(0, 0, w, h)
-    const {bars, span, visible, price, minutes, live} = settings
-    const step = minutes * 60000
-    const start = Math.max(0, bars.length - Math.max(1, Math.floor(span)))
-    const confirmed = bars.slice(start), end = confirmed.at(-1)
-    if (!end) {
+    const {bars, visible, price, live} = settings
+    if (!bars.length) {
       label('마감 봉을 기다리고 있습니다', w / 2, h / 2, neutral)
       return
     }
+    const v = viewport(), step = v.step
+    if (v.first >= v.latest - 1e-7) pinned = null
+    const start = Math.max(0, Math.ceil(v.first - 0.5))
+    const stop = Math.min(bars.length, Math.floor(v.first + v.width + gutter + 0.5))
+    const confirmed = bars.slice(start, stop), end = confirmed.at(-1)
+    notifyViewport(v, confirmed[0].closeTime, end.closeTime)
     // A quote from a previous frame or a missing interval must never
     // replace a confirmed candle, or join the indicator calculations.
-    const current = live && live.time === end.closeTime && live.closeTime === live.time + step &&
+    const current = stop === bars.length && bars.length + 0.5 <= v.first + v.width + gutter &&
+      live && live.time === end.closeTime && live.closeTime === live.time + step &&
       [live.open, live.high, live.low, live.close, live.volume].every(numeric) &&
       live.volume >= 0 && live.low > 0 && live.low <= Math.min(live.open, live.close) &&
       live.high >= Math.max(live.open, live.close)
@@ -198,7 +252,8 @@ const IndicatorChart = (() => {
       if (numeric(end.priorHigh)) levels.push({name: '상단', value: end.priorHigh, color: neutral})
       if (numeric(end.priorLow)) levels.push({name: '하단', value: end.priorLow, color: neutral})
     }
-    const markers=(settings.guides||[]).filter(l=>numeric(l.value))
+    // The latest day's levels must not rescale or leak into a historical chart.
+    const markers=pinned === null ? (settings.guides||[]).filter(l=>numeric(l.value)) : []
     const available=Math.max(0,Math.floor((base-top-9)/25)+1-levels.length)
     if(markers.length){
       const focus=current?live.close:end.close
@@ -206,13 +261,17 @@ const IndicatorChart = (() => {
       for(const g of markers.slice(0,available))levels.push({...g})
     }
     ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif'
-    const axis = Math.max(compact ? 82 : 96, ...levels.map(l =>
-      Math.ceil(ctx.measureText(l.name + '  ' + price(l.value)).width) + 15))
+    // Keep a stable plot width when the live quote or today's guides leave view.
+    const axis = Math.min(w - 68, Math.max(compact ? 82 : 96,
+      Math.ceil(ctx.measureText('진행  ' + price(bars.at(-1).close)).width) + 15,
+      ...(settings.guides || []).filter(l=>numeric(l.value)).map(l =>
+        Math.ceil(ctx.measureText(l.name + '  ' + price(l.value)).width) + 15)))
     const right = w - axis - 11
-    const stride = (right - left) / (n + (n < 12 ? 0.5 : 1.5))
-    const x = i => left + (i + 0.5) * stride
+    layout = {left, right}
+    const stride = (right - left) / (v.width + gutter)
+    const x = i => left + (i + start + 0.5 - v.first) * stride
     hitTest = (a, b) => a >= left && a <= right && b >= top && b <= floor ?
-      start + clamp(Math.floor((a - left) / stride), 0, n - 1) : null
+      clamp(Math.floor(v.first + (a - left) / stride), start, start + n - 1) : null
 
     let min = Math.min(...levels.map(l => l.value))
     let max = Math.max(...levels.map(l => l.value))
@@ -356,20 +415,61 @@ const IndicatorChart = (() => {
 
   function requestPaint() {
     if (pending) return
-    pending = requestAnimationFrame(() => { pending = 0; paint() })
+    pending = true
+    requestAnimationFrame(() => { pending = false; paint() })
   }
   function redraw() {
     hover = null
     paint()
   }
-  canvas.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') return
-    hover = {x: event.offsetX, y: event.offsetY}
+  function point(e) { return {x: e.offsetX, y: e.offsetY} }
+  function position(x) {
+    return clamp((x - layout.left) / (layout.right - layout.left), 0, 1)
+  }
+  function gesture() {
+    const [a, b] = pointers.values()
+    return b ? {x: (a.x + b.x) / 2, distance: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y))} :
+      {x: a.x, distance: 1}
+  }
+  canvas.addEventListener('pointerdown', event => {
+    if (!layout || event.button !== 0 || pointers.size >= 2) return
+    moved = pointers.size > 0
+    pointers.set(event.pointerId, point(event))
+    canvas.setPointerCapture?.(event.pointerId)
+    hover = null
     requestPaint()
   })
+  canvas.addEventListener('pointermove', event => {
+    const previous = pointers.get(event.pointerId)
+    if (!previous) {
+      if (!pointers.size && event.pointerType !== 'touch') {
+        hover = point(event)
+        requestPaint()
+      }
+      return
+    }
+    if (!layout) return
+    const p = point(event)
+    if (!moved && Math.hypot(p.x - previous.x, p.y - previous.y) < 3) return
+    moved = true
+    const before = gesture()
+    pointers.set(event.pointerId, p)
+    const after = gesture(), factor = before.distance / after.distance
+    const v = viewport(), width = clamp(v.width * factor, v.min, v.max)
+    const stride = (layout.right - layout.left) / (width + gutter)
+    navigate(factor, position(before.x), (before.x - after.x) / stride)
+  })
+  function release(event) {
+    if (!pointers.delete(event.pointerId)) return
+    if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(name, release)
+  }
   canvas.addEventListener('pointerleave', () => { hover = null; requestPaint() })
   canvas.addEventListener('click', event => {
-    if (!hitTest || event.detail === 0) return
+    // Browsers also synthesize a click at the end of a drag or pinch.
+    if (!hitTest || moved || event.detail === 0) return
     if(!settings.jump){
       hover={x:event.offsetX,y:event.offsetY}
       requestPaint()
@@ -378,12 +478,50 @@ const IndicatorChart = (() => {
     const index = hitTest(event.offsetX, event.offsetY)
     if (index != null && index < settings.bars.length && settings.jump) settings.jump(index)
   })
+  canvas.addEventListener('dblclick', () => {
+    if (!moved && !settings?.jump) reset()
+  })
+  canvas.addEventListener('wheel', event => {
+    if (!layout || pointers.size) return
+    const v = viewport(), pixels = layout.right - layout.left
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pixels : 1
+    const dx = (event.deltaX || 0) * unit, dy = (event.deltaY || 0) * unit
+    if (!dx && !dy) return
+    event.preventDefault()
+    if (event.shiftKey || Math.abs(dx) > Math.abs(dy)) {
+      const distance = Math.abs(dx) > Math.abs(dy) ? dx : dy
+      navigate(1, 0, distance * (v.width + gutter) / pixels)
+    } else {
+      // Trackpad pinch gestures arrive as tiny ctrl+wheel deltas.
+      const factor = Math.exp(clamp(dy * (event.ctrlKey ? 0.011 : 0.0022), -0.5, 0.5))
+      navigate(factor, position(event.offsetX))
+    }
+  }, {passive: false})
+  canvas.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    switch (event.key) {
+      case '+': case '=': zoom(1); break
+      case '-': case '_': zoom(-1); break
+      case 'ArrowLeft': pan(-1); break
+      case 'ArrowRight': pan(1); break
+      case 'Home': navigate(1, 0, -settings.bars.length); break
+      case 'End': latest(); break
+      case '0': reset(); break
+      default: return
+    }
+    event.preventDefault()
+  })
   if (typeof ResizeObserver === 'function') new ResizeObserver(redraw).observe(canvas)
   else window.addEventListener('resize', redraw)
   return {show(options) {
-    if (settings?.bars.at(-1)?.closeTime !== options.bars.at(-1)?.closeTime ||
-        settings?.minutes !== options.minutes || settings?.span !== options.span) hover = null
+    if (settings?.key !== options.key || settings?.minutes !== options.minutes ||
+        settings?.span !== options.span) {
+      if (settings?.span !== options.span) zoomSpan = null
+      hover = lastViewport = pinned = null
+      if (pointers.size) { pointers.clear(); moved = true }
+    }
+    if (pinned === null && settings?.bars.at(-1)?.closeTime !== options.bars.at(-1)?.closeTime) hover = null
     settings = options
     paint()
-  }, redraw}
+  }, redraw, zoom, pan, latest, reset}
 })()
