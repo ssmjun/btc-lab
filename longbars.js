@@ -66,7 +66,7 @@
   async function fetchHistory(venue,symbol,minutes,{
     asOf=Date.now(),limit=periods[minutes]?.[2],fetchFn=globalThis.fetch,signal,seed,onPage
   }={}){
-    if(!['binance','okx'].includes(venue)||!['BTCUSDT','ETHUSDT'].includes(symbol)||
+    if(!['binance','okx'].includes(venue)||!['BTCUSDT','ETHUSDT','SOLUSDT'].includes(symbol)||
        ![1440,10080].includes(minutes)||!Number.isInteger(limit)||limit<1||limit>5000||
        !Number.isSafeInteger(asOf)||asOf<=0)
       throw RangeError('거래소, 종목, 장기 봉 주기와 기간을 확인하세요.')

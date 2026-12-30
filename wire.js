@@ -5,7 +5,7 @@
 })(globalThis,function(Stream){
  'use strict'
  const {grid,symbols,frames,boundary}=Stream
- const okxIDs={'BTC-USDT-SWAP':'BTCUSDT','ETH-USDT-SWAP':'ETHUSDT'}
+ const okxIDs=Object.fromEntries(symbols.map(s=>[s.slice(0,-4)+'-USDT-SWAP',s]))
  const channels={candle15m:15,candle1H:60,candle4H:240}
  const intervals={'15m':15,'1h':60,'4h':240}
  const number=x=>typeof x==='number'||(typeof x==='string'&&x.trim())?Number(x):NaN

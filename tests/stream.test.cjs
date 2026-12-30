@@ -5,7 +5,7 @@ const Stream = require('../stream.js')
 const Flow = require('../flow.js')
 require('../observation.js')
 const saved = globalThis.OBSERVATION
-const symbols = ['BTCUSDT', 'ETHUSDT']
+const symbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT']
 const frames = [15, 60, 240]
 const quarter = 900000
 const midnight = Date.UTC(2026, 11, 30)
@@ -54,7 +54,7 @@ function mockBinance(t, time = midnight + 5500) {
   return state
 }
 
-test('saved observation has only BTC and ETH native, complete, ordered bars, without running candles', () => {
+test('saved observation has BTC, ETH and SOL native, complete, ordered bars, without running candles', () => {
   assert.deepEqual(Stream.symbols, symbols)
   assert.deepEqual(Stream.frames, frames)
   assert.deepEqual(Object.keys(saved.raw).sort(), symbols)
@@ -91,17 +91,17 @@ test('saved observation has only BTC and ETH native, complete, ordered bars, wit
   }
 })
 
-test('one clock and six requests for a full snapshot, then a short tick updates only live data', async t => {
+test('one clock and nine requests for a full snapshot, then a short tick updates only live data', async t => {
   const env = mockBinance(t)
   const data = await Stream.fetchMarket('full')
   const first = Stream.merge(data)
-  assert.equal(env.calls.length, 7)
-  assert.equal(env.calls.filter(u => u.searchParams.get('limit') === '1001').length, 6)
+  assert.equal(env.calls.length, 1 + pairs.length)
+  assert.equal(env.calls.filter(u => u.searchParams.get('limit') === '1001').length, pairs.length)
   env.time += 3000
   env.currentPrice = 125
   const tick = await Stream.fetchMarket('tick')
-  assert.equal(env.calls.length, 14)
-  assert.equal(env.calls.filter(u => u.searchParams.get('limit') === '4').length, 6)
+  assert.equal(env.calls.length, 2 * (1 + pairs.length))
+  assert.equal(env.calls.filter(u => u.searchParams.get('limit') === '4').length, pairs.length)
   const next = Stream.merge(tick, first)
   assert.equal(next.asOf, env.time)
   for (const [s, m] of pairs) {
@@ -180,7 +180,7 @@ test('internal gaps and missing last bars are rejected; missing live marks never
 test('supplementary history shares a 15-minute cutoff and excludes future funding and OI', async t => {
   const env = mockBinance(t, midnight + 2 * quarter + 25)
   const payload = await Stream.fetchMarket('flow')
-  assert.equal(env.calls.length, 5)
+  assert.equal(env.calls.length, 1 + symbols.length * 2)
   assert.equal(payload.asOf, env.time)
   assert.deepEqual(Object.keys(payload.flows).sort(), symbols)
   for (const s of symbols) {

@@ -47,7 +47,7 @@ test('Decode multiple OKX trades and Binance trades by exchange timestamp, side 
   const b={stream:'ethusdt@aggTrade',data:{e:'aggTrade',s:ETH,E:edge+200,T:edge,p:'101.2',a:98,m:false}}
   assert.deepEqual(Wire.decode('binance',b,edge+500),[{s:ETH,price:101.2,ts:edge,id:'98',side:'buy',size:null}])
   for(const bad of [okTrade(edge-15001),okTrade(edge+3001),okTrade(edge,'0'),okTrade(edge,'Infinity'),
-    okTrade(edge,'101','broken'),{...a,arg:{instId:'SOL-USDT-SWAP',channel:'trades'}},b,null])
+    okTrade(edge,'101','broken'),{...a,arg:{instId:'LTC-USDT-SWAP',channel:'trades'}},b,null])
     assert.deepEqual(Wire.decode('okx',bad,edge),[])
 })
 test('Candle timestamps are exclusive at close, volumes are in coins, bad confirmations are discarded',()=>{
@@ -110,7 +110,7 @@ test('Reject older or lower-volume candle updates; final bars cannot reopen',()=
   assert.equal(b.received[BTC],edge-1000)
 })
 for(const venue of ['okx','binance']){
- test(venue+' advances all six completed series atomically at UTC midnight',()=>{
+ test(venue+' advances all nine completed series atomically at UTC midnight',()=>{
     const b=Wire.book(venue),base=history(venue,edge)
     const all=symbols.flatMap(s=>frames.map(m=>candle(venue,s,m,edge,true)))
     const missing=all.pop()

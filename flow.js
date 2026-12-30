@@ -7,7 +7,7 @@
   const endpoint = 'https://fapi.binance.com/'
   const step = 900000, hour = 3600000
   const validTime = t => Number.isSafeInteger(t) && t >= 0
-  const supported = new Set(['BTCUSDT', 'ETHUSDT'])
+  const supported = new Set(['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
   let blockedUntil = 0
 
   async function get(path) {

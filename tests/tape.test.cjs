@@ -10,8 +10,8 @@ const batch = (minutes, limit, t = asOf) => {
   return Array.from({ length: limit + 1 }, (_, i) => row(end - (limit - i) * step, step))
 }
 
-test('only two USD-M contracts, three native frames, exactly 1000 confirmed bars and a separate current bar', async () => {
-  assert.deepEqual(Tape.symbols, ['BTCUSDT', 'ETHUSDT'])
+test('three USD-M contracts, three native frames, exactly 1000 confirmed bars and a separate current bar', async () => {
+  assert.deepEqual(Tape.symbols, ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
   for (const symbol of Tape.symbols) for (const [minutes, interval] of [[15, '15m'], [60, '1h'], [240, '4h']]) {
     const calls = []
     const fetchFn = async (url, opt) => {
@@ -108,7 +108,7 @@ test('invalid windows fail before fetch; exchange quota errors include a usable 
     calls++
     return { ok: false, status: 429, headers: { get: () => '234' } }
   }
-  for (const [s, m, n] of [['ETHUSDT', 30, 1], ['BTCUSDT', 15, 0], ['BTCUSDT', 15, 1500], ['SOLUSDT', 60, 5]]) {
+  for (const [s, m, n] of [['ETHUSDT', 30, 1], ['BTCUSDT', 15, 0], ['BTCUSDT', 15, 1500], ['LTCUSDT', 60, 5]]) {
     await assert.rejects(Tape.fetchFrame(s, m, { limit: n, fetchFn }), RangeError)
   }
   assert.equal(calls, 0)

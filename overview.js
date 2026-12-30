@@ -6,6 +6,7 @@ const icon=name=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" st
 $$('[data-i]').forEach(e=>e.innerHTML=icon(e.dataset.i))
 const slug=s=>s.slice(0,-4)
 const badges={
+SOL:['#10141d','<path fill="#38efbf" d="M9.2 7h16l-3.5 4h-16z"/><path fill="#69b6ff" d="M5.7 14h16l3.5 4h-16z"/><path fill="#ae83ff" d="M9.2 21h16l-3.5 4h-16z"/>'],
 BTC:['#f7931a','<path fill-rule="evenodd" transform="rotate(12 16 16)" d="M7 6h5V2h2v4h3V2h2v4.2c4 .5 6 2.1 6 5 0 2-.9 3.5-3.1 4.3 2.8.6 4.2 2.5 4.2 4.9 0 3.9-3.2 5.4-7.1 5.6v4h-2v-4h-3v4h-2v-4H7v-3h2c1 0 1.3-.4 1.3-1.4V10.4C10.3 9.5 9.8 9 9 9H7zm7 3v5.4c3.8 0 6-.5 6-2.7S17.8 9 14 9zm0 8v6c4.1 0 7-.5 7-3s-2.9-3-7-3z"/>'],
 ETH:['#607ce9','<path d="M16 3 8 16l8 4 8-4zM8 18l8 11 8-11-8 4z"/><path fill="#99adfb" d="M16 3v17l8-4zm0 19v7l8-11z"/>'],
 
@@ -14,7 +15,7 @@ function coin(s){const [bg,mark]=badges[slug(s)];return '<svg class="coin" viewB
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—'
 const sign=n=>n>0?'+':'',tone=n=>n>0?'up':n<0?'down':'dim',pct=(n,d=2)=>sign(n)+fmt(n,d)+'%'
 const kst=(ms,year=false)=>new Date(ms+32400000).toISOString().slice(year?0:5,16).replace('T',' ').replaceAll('-','.')
-const dec={BTC:1,ETH:2}
+const dec={BTC:1,ETH:2,SOL:2}
 const price=(n,s=pair)=>fmt(n,dec[slug(s)])
 function spark(a,c,id,large=false){
   const w=large?1100:86,h=large?165:30,lo=Math.min(...a),hi=Math.max(...a)
@@ -467,6 +468,7 @@ function summarize(){
  overview=Timeframes.read(view,{anchor,digits:dec[slug(pair)],type})
  decision=Reading.read(view,overview,flows[pair])
  const q=decision
+ $('method').textContent=pair==='SOLUSDT'?'BTC·ETH 검증':'검증 결과'
  overview.limits=Reading.thresholds(overview,dec[slug(pair)])
  const pending=liveWanted&&!cutoff&&(base.venue!==selected||!aligned(pair,15)||source==='saved'&&!streaming())
  const tag=cutoff?'복기':!liveWanted?'저장본':marketStale()?'직전 자료':'마감'
@@ -537,7 +539,7 @@ $('closeRules').onclick=e=>{
  else modal('마감 조건 갱신 중','<p>해당 시간봉의 새 시세를 확인한 뒤 다시 알림을 설정할 수 있습니다.</p>')
 }
 const how='<h3>마감 요약 읽기</h3><p>각 주기에서 마지막으로 확정된 종가가 20선 위인지 아래인지 비교합니다. 직전 20봉의 고저, 거래량, 이격과 RSI 다이버전스는 따로 확인할 수 있습니다. 단기는 15분·1시간·4시간, 장기는 일봉·주봉입니다. 일봉은 매일 오전 9시, 주봉은 월요일 오전 9시에 마감합니다.</p><p>마감 조건은 종가가 20선 반대편으로 처음 넘어가는 가격입니다. SMA는 최근 19개 종가의 평균, EMA는 직전 20선이 경계이며 선과 같으면 중립입니다. 다른 지표나 이후 가격 방향까지 바뀐다는 뜻은 아닙니다.</p>'
-$('method').onclick=()=>modal('방향 점수 검증',Validation.report()+how)
+$('method').onclick=()=>modal('BTC·ETH 방향 점수 검증',(pair==='SOLUSDT'?'<p>이 검증은 BTC와 ETH만 대상으로 했습니다. SOL은 포함되지 않았습니다.</p>':'')+Validation.report()+how)
 $('contributions').onclick=e=>{
  const b=e.target.closest('[data-factor]')
  const f=b&&decision.factors.find(t=>t.id===b.dataset.factor)
@@ -634,7 +636,7 @@ $('fillInfo').onclick=()=>{
 $('help').onclick=()=>modal('지표 읽기',
   how+'<p>위의 검증 결과는 바이낸스 과거 자료 기준입니다. 차트 날짜 이동과 좌우 이동은 차트에만 적용합니다. 최근 구간은 복기로 전체 분석 시점을 바꿀 수 있습니다. 일봉과 주봉의 5년 전체 버튼으로 장기 흐름을 볼 수 있습니다.</p>'+
   '<p>이평 이격을 ATR 14로 나눠 0.25배 이내를 근접, 2배 이상을 큰 이격으로 표시합니다. 호가별 체결 비중은 어느 한쪽이 55% 이상일 때 그 가격에 체결이 몰렸다고 표시합니다.</p>'+
-  '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
+  '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH·SOL 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
   '<h3>직전 20봉의 경계</h3><p>선택한 봉을 제외한 직전 20봉의 최고가와 최저가입니다. 종가가 범위 밖에서 끝나야 돌파나 이탈로 표시합니다. 꼬리만 경계를 넘고 돌아온 경우는 따로 표시합니다. 차트 위 지표 이름을 누르면 각 선을 숨기거나 켤 수 있습니다.</p>'+
   '<h3>EMA와 VWAP</h3><p>이동평균이 20봉 &gt; 60봉 &gt; 120봉 &gt; 240봉이면 정배열, 반대는 역배열입니다. 일·주봉에는 당일 VWAP을 적용하지 않습니다. VWAP은 매일 한국시간 09시부터 선택한 주기의 고가·저가·종가 평균을 거래량으로 가중한 가격입니다. 이격 막대는 중앙이 VWAP이고 양 끝이 ±2%입니다. 범위를 넘으면 끝에 표시합니다.</p>'+
   '<h3>이격과 다이버전스</h3><p>넓은 구간에서는 다이버전스를 고점·저점 옆의 작은 점으로 표시합니다. 확대하면 선과 설명이 나타납니다. 이격률은 (종가 ÷ 이평 − 1) × 100입니다. 이격 막대 네 개는 같은 축을 씁니다. 이평선 간 이격은 (짧은 이평 ÷ 긴 이평 − 1) × 100이며 직전 봉과 비교해 확대·축소를 표시합니다. 차트 끝 점선과 진행 RSI, 진행 이격은 지금 가격으로 봉이 마감된다고 가정한 값입니다. 마감봉 관점과 다이버전스는 확정된 봉만 사용합니다. 단순평균인 SMA와 최근 값에 가중치를 주는 EMA를 선택할 수 있습니다. RSI 14와 가격의 저점 또는 고점이 반대로 움직이면 다이버전스를 표시합니다. 좌우 두 봉씩 마감한 가격 변곡점만 비교하고 간격은 4~40봉입니다. 확정 후 10봉까지 유지하며 두 번째 저점·고점이 종가로 깨지면 해제합니다.</p><h3>RSI와 상대 거래량</h3><p>RSI 14는 최근 상승·하락 폭을 0~100으로 비교합니다. 막대의 선은 30·50·70이고 높은 값만으로 반전을 판단하기 어렵습니다. 상대 거래량은 직전 20봉 평균 대비 배수입니다. 막대 중앙은 1배, 오른쪽 끝은 2배 이상입니다. ATR 14는 가격이 움직인 폭을 나타냅니다.</p>'+
@@ -650,7 +652,7 @@ $('json').onclick=()=>{
     return [m,{...b,...Flow.read(flows[s],b.closeTime)}]
   })))
   const payload={symbol:pair,combined:decision,ma20:{levels:overview.limits,rows:overview.allRows},nextClosePreview:$('ifClose').hidden?null:$('ifOutcome').textContent,interpretation,source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:singleOutlook(),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
-  modal('마감봉 지표 JSON','<div class="row"><b>'+pair+' · '+names[minutes]+'</b><button id="save" class="outline end">두 종목 저장</button></div><pre id="packet"></pre>')
+  modal('마감봉 지표 JSON','<div class="row"><b>'+pair+' · '+names[minutes]+'</b><button id="save" class="outline end">세 종목 저장</button></div><pre id="packet"></pre>')
   $('packet').textContent=JSON.stringify(packets[pair][minutes],null,2)
   $('save').onclick=()=>{
     const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}))

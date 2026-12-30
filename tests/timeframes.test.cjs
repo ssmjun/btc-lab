@@ -126,7 +126,7 @@ test('Partial, missing, stale or inconsistent samples leave no trade levels', ()
 
 test('Saved BTC and ETH thresholds and the adjacent tick match independent native bar recalculation', () => {
   const raw = merge(OBSERVATION).bars
-  for (const [symbol,digits] of [['BTCUSDT',1],['ETHUSDT',2]]) for (const type of ['sma','ema']) {
+  for (const [symbol,digits] of [['BTCUSDT',1],['ETHUSDT',2],['SOLUSDT',2]]) for (const type of ['sma','ema']) {
     const view = grid(m => native(raw[symbol][m],m,{type}))
     const end = boundary(view[15].at(-1).closeTime,240)
     for (const at of [end-width(15), end-width(60)-width(15)]) {

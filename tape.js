@@ -4,7 +4,7 @@
   else root.Tape = build()
 })(globalThis, function () {
   'use strict'
-  const symbols = Object.freeze(['BTCUSDT', 'ETHUSDT'])
+  const symbols = Object.freeze(['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
   const frames = new Map([[15, '15m'], [60, '1h'], [240, '4h']])
   const endpoint = 'https://fapi.binance.com/fapi/v1/'
   const stale = message => Object.assign(new Error(message), { stale: true })

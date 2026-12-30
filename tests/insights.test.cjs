@@ -128,7 +128,7 @@ test('All supported frames give concise plain text for snapshots, warmup and abs
   }
   check(read([],options))
   check(read(null,null))
-  for(const symbol of ['BTCUSDT','ETHUSDT'])for(const minutes of [15,60,240]){
+  for(const symbol of ['BTCUSDT','ETHUSDT','SOLUSDT'])for(const minutes of [15,60,240]){
     const rows = OBSERVATION.raw[symbol][minutes].map(([time,open,high,low,close,volume,buy])=>
       ({time,open,high,low,close,volume,buy}))
     const samples = native(rows,minutes)

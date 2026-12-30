@@ -14,7 +14,7 @@ function market(t,elapsed=0){
   state.calls.push(u)
   if(u.pathname.endsWith('/time'))return ok([{ts:String(state.time)}])
   const name=q.get('instId')
-  assert(['BTC-USDT-SWAP','ETH-USDT-SWAP'].includes(name))
+  assert(['BTC-USDT-SWAP','ETH-USDT-SWAP','SOL-USDT-SWAP'].includes(name))
   const s=name.slice(0,3)+'USDT',m={15:15,'15m':15,'1H':60,'4H':240}[q.get('bar')]
   assert(m)
   const span=m*60000,edge=Stream.boundary(state.time,m)
@@ -28,10 +28,10 @@ function market(t,elapsed=0){
  })
  return state
 }
-test('Warm startup refreshes the overlap and adds a close with seven requests',async t=>{
+test('Warm startup refreshes the overlap and adds a close with one request per series and the clock',async t=>{
  const state=market(t,n)
  const data=await OKX.fetchMarket('history',seed)
- assert.equal(state.calls.length,7)
+ assert.equal(state.calls.length,1+Stream.symbols.length*Stream.frames.length)
  const base=Stream.merge(data)
  for(const s of Stream.symbols)for(const m of Stream.frames){
   const a=base.bars[s][m]
@@ -41,11 +41,11 @@ test('Warm startup refreshes the overlap and adds a close with seven requests',a
   assert(Number.isFinite(Indicators.native(a,m).at(-1).ma240))
  }
 })
-test('A three-request update changes only the running bars and cannot cross a quarter-hour',async t=>{
+test('A pulse update changes only the running bars and cannot cross a quarter-hour',async t=>{
  const state=market(t)
  const base=Stream.merge(seed),pulse=await OKX.fetchMarket('pulse')
  const live=OKX.advance(pulse,base)
- assert.equal(state.calls.length,3)
+ assert.equal(state.calls.length,1+Stream.symbols.length)
  assert.equal(base.bars,live.bars)
  for(const s of Stream.symbols)for(const m of Stream.frames){
     const a=live.active[s][m]
@@ -85,7 +85,7 @@ function mockPublicFlow(t, response) {
    const id=u.searchParams.get('instId')
    const ok=data=>({ok:true,json:async()=>({code:'0',data})})
    if(u.pathname==='/api/v5/public/time')return ok([{ts:String(now)}])
-   assert(['BTC-USDT-SWAP','ETH-USDT-SWAP'].includes(id))
+   assert(['BTC-USDT-SWAP','ETH-USDT-SWAP','SOL-USDT-SWAP'].includes(id))
    if(u.pathname==='/api/v5/public/open-interest'){
      assert.equal(u.searchParams.get('instType'),'SWAP')
      return ok(response('oi',id,now,edge))
@@ -115,7 +115,7 @@ test('Public flow keeps live coin OI separate from closed history and filters se
    ]
  })
  const result=await OKX.fetchMarket('flow')
- assert.equal(paths.length,5)
+ assert.equal(paths.length,1+Stream.symbols.length*2)
  assert(paths.every(p=>p.startsWith('/api/v5/public/')))
  assert.equal(result.venue,'okx')
  assert.equal(result.asOf,now)

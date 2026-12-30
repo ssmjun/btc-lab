@@ -80,7 +80,7 @@
   // end=first.time; for the next, end=last.closeTime + limit * interval.
   async function fetchRange(venue, symbol, minutes, {end, limit=1000, fetchFn=globalThis.fetch, signal}={}) {
     if ((venue !== 'binance' && venue !== 'okx') ||
-        (symbol !== 'BTCUSDT' && symbol !== 'ETHUSDT') || !frames.has(minutes)) {
+        !['BTCUSDT','ETHUSDT','SOLUSDT'].includes(symbol) || !frames.has(minutes)) {
       throw new RangeError('과거 차트의 거래소, 종목 또는 시간봉을 확인하세요.')
     }
     const step = minutes * 60000
