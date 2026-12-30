@@ -141,3 +141,71 @@ test('Equal pivot lows and highs are not a confirmed divergence', () => {
   input[21].low=input[22].low
   assert.equal(native(input,15)[24].divergence,null)
 })
+
+const { project } = require('../indicators')
+const projectionFields = ['ma20','gap20','ma60','gap60','ma120','gap120','ma240','gap240','rsi','vwap','close']
+function projectedResult(raw, tick, minutes, type) {
+  const confirmed = {...tick}
+  delete confirmed.confirmed
+  const b = native(raw.concat(confirmed), minutes, {type}).at(-1)
+  return Object.fromEntries(projectionFields.map(key=>[key,b[key]]))
+}
+function varying(i, minutes) {
+  const close = 1200 + Math.sin(i/3)*17 + Math.cos(i/7)*9
+  return {time:i*minutes*60000,open:close-1,high:close+4,low:close-2,close,volume:3.146*(i%13)}
+}
+
+test('Projected tick matches the next native close exactly in both MA modes across all timeframes', () => {
+  for (const minutes of [15,60,240]) for (const type of ['sma','ema']) {
+    const raw = Array.from({length:322}, (_,i)=>varying(i,minutes))
+    const bars = native(raw,minutes,{type})
+    const original = structuredClone(bars)
+    bars.forEach(Object.freeze)
+    Object.freeze(bars)
+    const tick = varying(raw.length,minutes)
+    const changed = {...tick,close:tick.high,volume:tick.volume+5,confirmed:false}
+    for (const value of [tick,changed,tick]) {
+      const live = Object.freeze({...value,closeTime:value.time+minutes*60000})
+      assert.deepEqual(project(bars,live,type),projectedResult(raw,live,minutes,type))
+      assert.deepEqual(project(bars,live),project(bars,live,type))
+    }
+    assert.deepEqual(bars,original)
+  }
+})
+
+test('Projection preserves RSI and MA warmup, flat price RSI, and reset rules for VWAP', () => {
+  for (const type of ['sma','ema']) for (const n of [1,13,14,15,18,19,20,59,60,95,96,97,119,239,240]) {
+    const raw = Array.from({length:n},(_,i)=>varying(i,15)), tick=varying(n,15)
+    assert.deepEqual(project(native(raw,15,{type}),tick,type), projectedResult(raw,tick,15,type))
+  }
+  const flat = input(14).map(b=>({...b,open:20,close:20,high:20,low:20,volume:0}))
+  const latest = project(native(flat),{...flat.at(-1),time:14*step})
+  assert.equal(latest.rsi,50)
+  assert.equal(latest.vwap,null)
+  assert.equal(project(native(input(20,1)),bar(21)).vwap,null)
+  assert.equal(project(native(input(95,1)),bar(96,{volume:0})).vwap,null)
+  const b = bar(96)
+  assert.equal(project(native(input(95,1)),b).vwap, (b.high+b.low+b.close)/3)
+})
+
+test('Cloned or flow-enriched history and switching average types do not contaminate cached carry', () => {
+  const raw = Array.from({length:320}, (_,i)=>varying(i,60))
+  const copy = structuredClone(native(raw,60))
+  copy[319] = {...copy.at(-1),buyPct:54}
+  const tick = varying(320,60)
+  for (const type of ['ema','ema','sma','ema']) {
+    assert.deepEqual(project(copy,tick,type),projectedResult(raw,tick,60,type))
+  }
+})
+
+test('Projection rejects absent, misaligned or invalid live candles without consuming a tick', () => {
+  const raw = input(50), bars = native(raw), valid = bar(50)
+  assert.equal(project([],valid),null)
+  assert.equal(project(null,valid),null)
+  for (const bad of [null,bar(49),bar(51),{...valid,closeTime:52*step},
+    {...valid,closed:true},{...valid,low:NaN},{...valid,volume:-1},{...valid,close:valid.high+1}]) {
+    assert.equal(project(bars,bad),null)
+  }
+  assert.equal(project(bars,valid,'other'),null)
+  assert.deepEqual(project(bars,valid),projectedResult(raw,valid,15,'sma'))
+})

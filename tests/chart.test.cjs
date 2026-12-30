@@ -113,3 +113,17 @@ test('Coincident reference labels remain apart on narrow and wide screens',()=>{
     assert.ok(h.has('마감 봉을 기다리고 있습니다'))
   }
 })
+
+test('A separate provisional line follows the live bar, without revising the confirmed path',()=>{
+  const h=harness(), bars=data(), live=bar(24)
+  const projected={close:live.close,rsi:64.77,ma20:102,vwap:101}
+  h.show(bars,{live,projected})
+  assert.ok(h.has('진행 RSI')&&h.has('64.77'))
+  const lines=h.lines.filter(l=>l.color==='#ffb752')
+  assert.deepEqual(lines.map(l=>l.path.length),[bars.length,2])
+  h.point(lines[1].path.at(-1)[0])
+  assert.match(h.tip.textContent,/진행 RSI 14 +64.77/)
+  assert.equal(bars.at(-1).rsi,63)
+  h.show(bars,{live,projected:{...projected,close:live.close+1}})
+  assert.ok(h.has('63.0')&&!h.has('진행 RSI'))
+})

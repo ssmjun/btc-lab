@@ -46,37 +46,28 @@ const current=()=>view[minutes].at(-1)
 const firstIndex=()=>series[pair][minutes].findIndex(b=>b.closeTime>=series[pair][15][240].closeTime)
 const time=t=>new Date(t+32400000).toISOString().slice(11,19)
 let feed=null,repaintTimer,flushed=0,modeKey='',lastRead=0
-const restFresh=()=>liveWanted&&selected===base.venue&&source==='live'&&Date.now()-updated<24000
+const restFresh=(s=pair)=>liveWanted&&selected===base.venue&&source==='live'&&Date.now()-updated<24000&&base.asOf>=Stream.boundary(Date.now(),15)&&base.asOf>=(feed?.received[s]||0)
 const quoteFor=(s=pair)=>liveWanted&&feed?.venue===selected?feed.quote(s):null
-const streaming=(s=pair)=>!!quoteFor(s)
+const streaming=(s=pair)=>base.venue===selected&&!!quoteFor(s)
 const fresh=()=>liveWanted&&base.venue===selected&&(streaming()||restFresh())
 const aligned=(s,m)=>base.venue===selected&&series[s][m].at(-1).closeTime===Stream.boundary(Date.now(),m)
 function liveBar(s=pair,m=minutes){
  if(cutoff||!liveWanted||!aligned(s,m))return null
  const b=base.active[s][m]
- const push=feed?.active(s,m,b)
+ const push=streaming(s)?feed.active(s,m,b):null
  if(push)return push
- if(!restFresh()||!b||b.closeTime<=Date.now())return null
+ if(!restFresh(s)||!b||b.closeTime<=Date.now())return null
  const fast=base.active[s][15]
  if(m===15||!fast||fast.closeTime<=Date.now())return b
  return {...b,close:fast.close,high:Math.max(b.high,fast.close),low:Math.min(b.low,fast.close)}
 }
+const settling=(s=pair)=>liveWanted&&!cutoff&&base.venue===selected&&!restFresh(s)?feed?.settling?.(s):null
 function mark(s=pair,m=minutes){
  if(cutoff||!liveWanted||base.venue!==selected)return null
- return quoteFor(s)?.price??liveBar(s,m)?.close??null
+ return quoteFor(s)?.price??liveBar(s,m)?.close??settling(s)?.price??null
 }
-function provisional(){
- const live=liveBar(),b=current()
- if(!live||live.time!==b.closeTime)return null
- const a=view[minutes]
- const values={close:live.close}
- for(const n of periods){
-  const old=b['ma'+n]
-  if(!num(old)||a.length<n)continue
-  const ma=type==='sma'?old+(live.close-a.at(-n).close)/n:old+(live.close-old)*2/(n+1)
-  values['ma'+n]=ma;values['gap'+n]=diff(live.close,ma)
- }
- return values
+function provisional(live=liveBar()){
+ return Indicators.project?.(view[minutes],live,type)??null
 }
 function processData(next,reset){
  const old=base
@@ -218,7 +209,7 @@ function trend(b){
  return '혼조'
 }
 function status(){
- const push=streaming()&&base.venue===selected,live=mark()!=null
+ const push=streaming(),live=mark()!=null,closing=settling()
  const synced=aligned(pair,minutes)&&aligned(pair,15)
  $('venue').value=liveWanted?selected:base.venue
  $('origin').textContent=venueName[base.venue]+' USDT 무기한'
@@ -227,9 +218,9 @@ function status(){
  $('live').classList.toggle('live',live&&!cutoff)
  $('live').textContent=cutoff?'실시간 복귀':liveWanted&&!live?(notice?'다시 연결':'연결 중'):'실시간'
  $('state').className=!live||!push?'accent':'up'
- $('state').textContent=cutoff?'과거 복기':!liveWanted?'저장본':push?'스트리밍':live?'주기 조회':source==='saved'?'저장본':'수신 지연'
- $('stamp').textContent=cutoff||!live?kst(anchor,true)+' KST 마감':(push?'수신 ':transport+' · ')+time(push?feed.received[pair]:base.asOf)+' KST'
- const msg=cutoff?'':live?(!synced||!liveBar()?'진행가 수신 중 · 마감 봉 동기화 중':push?'':'스트리밍 재연결 중 · 거래소 시세를 주기적으로 조회합니다.'):notice
+ $('state').textContent=cutoff?'과거 복기':!liveWanted?'저장본':closing?'봉 전환 중':push?'스트리밍':live?'주기 조회':source==='saved'?'저장본':'수신 지연'
+ $('stamp').textContent=closing?'마지막 수신 '+time(closing.at)+' KST':cutoff||!live?kst(anchor,true)+' KST 마감':(push?'수신 ':transport+' · ')+time(push?feed.received[pair]:base.asOf)+' KST'
+ const msg=cutoff||closing?'':live?(!synced||!liveBar()?'진행가 수신 중 · 마감 봉 동기화 중':push?'':'스트리밍 재연결 중 · 거래소 시세를 주기적으로 조회합니다.'):notice||(liveWanted?'최신 시세 확인 중 · 마지막 마감 자료를 표시합니다.':'')
  $('notice').hidden=!msg
  $('notice').textContent=msg
  $('resume').hidden=!cutoff
@@ -238,7 +229,7 @@ function status(){
 }
 function clock(){
  const b=liveBar()
- if(!b&&fresh()&&!cutoff){
+ if(!b&&(fresh()||settling())&&!cutoff){
    $('tickerLabel').textContent=names[minutes]+'봉'
    $('timer').textContent='체결 대기'
    return
@@ -323,11 +314,11 @@ function readout(){
 function chart(){
   const bars=view[minutes],b=bars.at(-1)
   const live=liveBar()
-  html('quote',coin(pair)+'<h2>'+slug(pair)+'<small> / USDT</small></h2><b>'+price(mark()??b.close)+'</b><span class="basis">'+(live?'진행 중 · 직전 종가 '+price(b.close):mark()!=null?'진행가 · 이력 동기화 중':'마감 종가')+'</span>')
+  html('quote',coin(pair)+'<h2>'+slug(pair)+'<small> / USDT</small></h2><b>'+price(mark()??b.close)+'</b><span class="basis">'+(live?'진행 중 · 직전 종가 '+price(b.close):settling()?'최근 체결 · 봉 전환 중':mark()!=null?'진행가 · 이력 동기화 중':'마감 종가')+'</span>')
   $$('[data-min]').forEach(el=>{el.classList.toggle('on',+el.dataset.min===minutes);el.setAttribute('aria-pressed',+el.dataset.min===minutes)})
   html('legend',overlays.map(([key,label,color])=>'<button style="color:'+color+'" data-line="'+key+'" aria-pressed="'+visible.has(key)+'" class="'+(visible.has(key)?'':'off')+'"><i></i>'+label+'</button>').join(''))
   const span=spans[zoom]
-  IndicatorChart.show({bars,span,price,visible,jump:cutoff||!liveWanted?jump:null,minutes,live,guides:guides()})
+  IndicatorChart.show({bars,span,price,visible,jump:cutoff||!liveWanted?jump:null,minutes,live,projected:provisional(live),guides:guides()})
   const min=firstIndex(),max=series[pair][minutes].length-1,i=bars.length-1
   $('cursor').min=min;$('cursor').max=max;$('cursor').value=i
   $('cursor').setAttribute('aria-valuetext',kst(b.closeTime,true)+' 마감')
@@ -438,7 +429,7 @@ $('help').onclick=()=>modal('지표 읽기',
   '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
   '<h3>직전 20봉의 경계</h3><p>선택한 봉을 제외한 직전 20봉의 최고가와 최저가입니다. 종가가 범위 밖에서 끝나야 돌파나 이탈로 표시합니다. 꼬리만 경계를 넘고 돌아온 경우는 따로 표시합니다. 차트 위 지표 이름을 누르면 각 선을 숨기거나 켤 수 있습니다.</p>'+
   '<h3>EMA와 VWAP</h3><p>이동평균이 20봉 &gt; 60봉 &gt; 120봉 &gt; 240봉이면 정배열, 반대는 역배열입니다. VWAP은 매일 한국시간 09시부터 선택한 주기의 고가·저가·종가 평균을 거래량으로 가중한 가격입니다. 이격 막대는 중앙이 VWAP이고 양 끝이 ±2%입니다. 범위를 넘으면 끝에 표시합니다.</p>'+
-  '<h3>이격과 다이버전스</h3><p>이격률은 (종가 ÷ 이평 − 1) × 100입니다. 이격 막대 네 개는 같은 축을 씁니다. 이평선 간 이격은 (짧은 이평 ÷ 긴 이평 − 1) × 100이며 직전 봉과 비교해 확대·축소를 표시합니다. 진행 이격은 지금 가격으로 봉이 마감된다고 가정한 값입니다. 단순평균인 SMA와 최근 값에 가중치를 주는 EMA를 선택할 수 있습니다. RSI 14와 가격의 저점 또는 고점이 반대로 움직이면 다이버전스를 표시합니다. 좌우 두 봉씩 마감한 가격 변곡점만 비교하고 간격은 4~40봉입니다. 확정 후 10봉까지 유지하며 두 번째 저점·고점이 종가로 깨지면 해제합니다.</p><h3>RSI와 상대 거래량</h3><p>RSI 14는 최근 상승·하락 폭을 0~100으로 비교합니다. 막대의 선은 30·50·70이고 높은 값만으로 반전을 판단하기 어렵습니다. 상대 거래량은 직전 20봉 평균 대비 배수입니다. 막대 중앙은 1배, 오른쪽 끝은 2배 이상입니다. ATR 14는 가격이 움직인 폭을 나타냅니다.</p>'+
+  '<h3>이격과 다이버전스</h3><p>이격률은 (종가 ÷ 이평 − 1) × 100입니다. 이격 막대 네 개는 같은 축을 씁니다. 이평선 간 이격은 (짧은 이평 ÷ 긴 이평 − 1) × 100이며 직전 봉과 비교해 확대·축소를 표시합니다. 차트 끝 점선과 진행 RSI, 진행 이격은 지금 가격으로 봉이 마감된다고 가정한 값입니다. 마감봉 관점과 다이버전스는 확정된 봉만 사용합니다. 단순평균인 SMA와 최근 값에 가중치를 주는 EMA를 선택할 수 있습니다. RSI 14와 가격의 저점 또는 고점이 반대로 움직이면 다이버전스를 표시합니다. 좌우 두 봉씩 마감한 가격 변곡점만 비교하고 간격은 4~40봉입니다. 확정 후 10봉까지 유지하며 두 번째 저점·고점이 종가로 깨지면 해제합니다.</p><h3>RSI와 상대 거래량</h3><p>RSI 14는 최근 상승·하락 폭을 0~100으로 비교합니다. 막대의 선은 30·50·70이고 높은 값만으로 반전을 판단하기 어렵습니다. 상대 거래량은 직전 20봉 평균 대비 배수입니다. 막대 중앙은 1배, 오른쪽 끝은 2배 이상입니다. ATR 14는 가격이 움직인 폭을 나타냅니다.</p>'+
   '<h3>체결과 수급</h3><p>매수 주도 비중은 전체 거래량 중 매수자가 먼저 매도 호가를 받아 체결한 수량의 비율입니다. 중앙이 50%입니다. 미결제약정은 같은 시각의 계약 수량을 1시간 전과 비교합니다. 증가만으로 어느 쪽이 늘었는지는 구별할 수 없습니다. 확정 펀딩률은 마감 이전 또는 해당 시각의 최근 8시간 이내 정산 자료입니다.</p>'+
   '<h3>최근 체결과 주도 비중</h3><p>차트 위 작은 선은 이 탭에서 수신한 최근 최대 60초의 체결가입니다. 수신한 구간만 그리고, 9초 넘게 체결이 들어오지 않으면 새로 집계합니다. 매수 주도는 관측 체결량 중 매수자가 호가를 받아 체결한 수량 비중입니다. 호가 잔량이나 전체 시장의 비율이 아닙니다. 매도 주도 비중은 나머지입니다.</p>'+
   '<h3>오늘의 기준선</h3><p>한국시간 09시에 하루를 나눕니다. 전일 고가와 저가는 직전 하루의 마감된 15분봉 96개에서 구하고, 당일 시가는 첫 봉의 시가입니다. 가장 가까운 가격을 강조하고, 각 가격까지의 거리와 선택한 시간봉의 ATR 14 대비 거리를 표시합니다. 기준선을 눌러 알림을 설정할 수 있습니다.</p>'+
@@ -450,7 +441,7 @@ $('json').onclick=()=>{
     const a=series[s][m],b=a[endIndex(a,anchor)]
     return [m,{...b,...Flow.read(flows[s],b.closeTime)}]
   })))
-  const payload={source:streaming()&&!cutoff?'websocket':source,session,receivedAt:streaming()&&!cutoff?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:Outlook.read(view,minutes,type),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
+  const payload={source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:Outlook.read(view,minutes,type),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
   modal('마감봉 지표 JSON','<div class="row"><b>'+pair+' · '+names[minutes]+'</b><button id="save" class="outline end">두 종목 저장</button></div><pre id="packet"></pre>')
   $('packet').textContent=JSON.stringify(packets[pair][minutes],null,2)
   $('save').onclick=()=>{
@@ -473,7 +464,7 @@ function checkAlert(){
  let p,t
  if(a.kind==='last'){
   const quote=quoteFor(a.symbol)
-  if(!quote&&!restFresh())return
+  if(!quote&&!restFresh(a.symbol))return
   p=quote?.price??base.active[a.symbol][15]?.close;t=quote?.ts??base.asOf
  }
  else{
@@ -515,14 +506,14 @@ function toggleExpand(){
 $('expand').onclick=toggleExpand
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('wide')&&!$('modal').open)toggleExpand()})
 $('state').onclick=()=>{
- modal('데이터 수신 내역','<p>'+ (streaming()?'웹소켓 · 누적 수신 '+(feed.counts[pair]||0)+'건':source==='saved'?'저장 시각':transport+' 수신')+' · '+kst(streaming()?feed.received[pair]:base.asOf,true)+' KST</p>'+symbols.map(s=>frames.map(m=>{
+ modal('데이터 수신 내역','<p>'+ (cutoff?'복기 기준':streaming()?'웹소켓 · 누적 수신 '+(feed.counts[pair]||0)+'건':source==='saved'?'저장 시각':transport+' 수신')+' · '+kst(cutoff|| (streaming()?feed.received[pair]:base.asOf),true)+' KST</p>'+symbols.map(s=>frames.map(m=>{
  const a=series[s][m],b=a.at(-1),live=liveBar(s,m)
  return '<div class="record row"><b>'+slug(s)+' '+names[m]+'</b><span>'+kst(b.closeTime)+' 마감</span><span>'+a.length+'개 봉'+(live&&fresh()?' · 진행 '+price(live.close,s):'')+'</span></div>'}).join('')).join('')+
  '<p>거래소 웹소켓에서 체결가와 진행 봉을 받습니다. 스트리밍 연결이 끊기면 시세를 주기적으로 조회하고 자동으로 재연결합니다. 거래소의 마지막 마감이 확인되면 이평·RSI·거래량·다이버전스와 관점을 다시 계산합니다. OI와 정산 자료는 별도로 확인하며 누락되면 재시도합니다.</p>')
 }
 function viewKey(){
  const push=streaming()
- return [pair,minutes,source,base.venue,cutoff,push,!!liveBar(),restFresh()&&!push,mark()!=null].join('|')
+ return [pair,minutes,source,base.venue,cutoff,push,!!settling(),!!liveBar(),restFresh()&&!push,mark()!=null].join('|')
 }
 function showPrice(el,value){
  if(!el||el.textContent===value)return
@@ -564,7 +555,7 @@ function repaint(){
    const hit=t.op==='gt'?value>limit:t.op==='lt'?value<limit:t.op==='gte'?value>=limit:value<=limit
    el.firstChild.nodeValue=(hit?'충족 중 · 마감 대기':'현재가에서 '+labelPct(diff(limit,value)))+' '
  })
- IndicatorChart.show({bars:view[minutes],span:spans[zoom],price,visible,jump:null,minutes,live:b,guides:guides()})
+ IndicatorChart.show({bars:view[minutes],span:spans[zoom],price,visible,jump:null,minutes,live:b,projected,guides:guides()})
 }
 function queuePaint(){
  if(repaintTimer!=null||document.hidden||cutoff)return

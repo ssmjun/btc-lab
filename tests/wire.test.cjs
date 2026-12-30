@@ -205,3 +205,17 @@ test('Rolling trade activity is size weighted, rejects duplicates and resets aft
  assert.equal(data.tapes[BTC].read(edge+13000).elapsed,0)
  assert.equal(data.tapes[BTC].read(edge+13000).buyPct,0)
 })
+
+test('A close in transit keeps the last quote separate from the new bar and expires',()=>{
+  const b=Wire.book('binance')
+  b.accept({s:BTC,ts:edge-50,price:109,id:'1'},edge-40)
+  assert.equal(b.settling(BTC,edge+150).price,109)
+  assert.equal(b.active(BTC,15,null,edge+150),null)
+  b.accept(candle('binance',BTC,15,edge+200,true),edge+200)
+  assert.equal(b.settling(BTC,edge+210).price,103)
+  assert.equal(b.settling(BTC,edge+6000),null)
+  b.accept({s:BTC,ts:edge+300,price:107,id:'2'},edge+301)
+  assert.equal(b.settling(BTC,edge+310),null)
+  assert.equal(b.quote(BTC,edge+310).price,107)
+  assert.equal(b.settling(ETH,edge+310),null)
+})

@@ -102,6 +102,17 @@
      if(c&&c.bar.time===boundary(now,15)&&now-c.at<9000)return {price:c.bar.close,at:c.at,ts:c.ts}
      return null
    }
+   // A close and the first new trade can arrive in different messages. Preserve
+   // the last observed price for the header only, never as the next candle.
+   function settling(s,now=Date.now()){
+     const edge=boundary(now,15)
+     if(now-edge>=6000||quote(s,now))return null
+     const end=final[s][15],trade=trades[s],prior=current[s][15]
+     if(end?.bar.closeTime===edge)return {price:end.bar.close,at:end.at}
+     if(trade&&trade.ts<edge&&now-trade.ts<6000)return trade
+     if(prior?.bar.closeTime===edge&&now-prior.at<6000)return {price:prior.bar.close,at:prior.at}
+     return null
+   }
    function active(s,m,seed,now=Date.now()){
      const c=current[s][m],t=quote(s,now),start=boundary(now,m)
      const actual=c&&c.bar.time===start&&now-c.at<10000?c.bar:null
@@ -123,7 +134,7 @@
      }
      return Stream.merge({venue,asOf:now,raw,active:activeBars},base)
    }
-   return {current,received,counts,trades,accept,quote,active,completed,tapes}
+   return {current,received,counts,trades,accept,quote,settling,active,completed,tapes}
  }
  function endpoints(venue){
    if(venue==='binance'){

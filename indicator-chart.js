@@ -61,7 +61,7 @@ const IndicatorChart = (() => {
     }
   }
 
-  function tooltip(bar, price, rightHalf, inProgress, divergence, indicators) {
+  function tooltip(bar, price, rightHalf, inProgress, divergence, indicators, projected) {
     const rows = [
       stamp(bar.closeTime) + (inProgress ? ' KST 마감 예정 · 진행 중' : ' KST 마감'),
       '시 ' + price(bar.open) + '   고 ' + price(bar.high),
@@ -69,6 +69,12 @@ const IndicatorChart = (() => {
       '거래량 ' + quantity.format(bar.volume) +
         (!inProgress && numeric(bar.relativeVolume) ? '  ·  ' + bar.relativeVolume.toFixed(2) + '배' : '')
     ]
+    if (inProgress && projected) {
+      if (numeric(projected.rsi)) rows.push('진행 RSI 14   ' + projected.rsi.toFixed(2))
+      for (const [key] of indicators) {
+        if (numeric(projected[key])) rows.push('진행 ' + key.toUpperCase() + '   ' + price(projected[key]))
+      }
+    }
     if (!inProgress) {
       if (numeric(bar.rsi)) rows.push('RSI 14   ' + bar.rsi.toFixed(1))
       if (numeric(bar.buyPct)) rows.push('매수 주도 체결   ' + bar.buyPct.toFixed(1) + '%')
@@ -176,6 +182,7 @@ const IndicatorChart = (() => {
       live.volume >= 0 && live.low > 0 && live.low <= Math.min(live.open, live.close) &&
       live.high >= Math.max(live.open, live.close)
     const shown = current ? confirmed.concat(live) : confirmed
+    const projected = current && settings.projected?.close === live.close ? settings.projected : null
     const n = shown.length
     const compact = w < 500
     const left = 7, top = 12, floor = h - 28
@@ -214,11 +221,12 @@ const IndicatorChart = (() => {
       min = Math.min(min, bar.low)
       max = Math.max(max, bar.high)
       maxVol = Math.max(maxVol, bar.volume)
-      if (bar === live) continue
+      const values = bar === live ? projected : bar
+      if (!values) continue
       for (const [key] of indicators) {
-        if (!numeric(bar[key])) continue
-        min = Math.min(min, bar[key])
-        max = Math.max(max, bar[key])
+        if (!numeric(values[key])) continue
+        min = Math.min(min, values[key])
+        max = Math.max(max, values[key])
       }
     }
     const padding = (max - min) * 0.075 || Math.max(max * 0.001, 1e-8)
@@ -295,8 +303,18 @@ const IndicatorChart = (() => {
       label(current ? '진행 거래량' : '거래량', w - 10, base + 12, '#98a8bb', 'right')
       label(compactVolume.format(current?live.volume:end.volume), w - 10, base + 28, '#cad5e5', 'right', 550)
     }
+    // The dashed final segment is provisional. It is never part of the historical line.
+    function preview(key, color, scale) {
+      if (!numeric(projected?.[key])) return
+      const px=x(n-1), py=scale(projected[key])
+      if (numeric(end[key]) && !(key==='vwap' && live.time % day === 0))
+        line(x(n-2),scale(end[key]),px,py,color,[2,2],1.6)
+      ctx.fillStyle=color
+      rectangle(px-2,py-2,4,4,color)
+    }
     for (const [key, color] of indicators) {
       plotSeries(confirmed, key, color, x, y, compact ? 1.25 : 1.45)
+      preview(key,color,y)
     }
     if (hasRsi) {
       line(left, volumeBottom + 1, right, volumeBottom + 1, '#303a49')
@@ -306,9 +324,11 @@ const IndicatorChart = (() => {
         line(left, rsiY(level), right, rsiY(level), level === 50 ? '#485467' : '#706683', [4, 4])
         label(String(level), right + 7, rsiY(level), '#adb6c9', 'left')
       }
-      label('RSI 14', w - 8, rsiY(70), '#b9b1cc', 'right')
-      label(numeric(end.rsi) ? end.rsi.toFixed(1) : '—', w - 8, rsiY(50), rsiColor, 'right', 600)
+      const liveRsi = numeric(projected?.rsi)
+      label(liveRsi?'진행 RSI':'RSI 14', w - 8, rsiY(70), '#b9b1cc', 'right')
+      label(liveRsi ? projected.rsi.toFixed(2) : numeric(end.rsi) ? end.rsi.toFixed(1) : '—', w - 8, rsiY(50), rsiColor, 'right', 600)
       plotSeries(confirmed, 'rsi', rsiColor, x, rsiY, compact ? 1.45 : 1.65)
+      preview('rsi',rsiColor,rsiY)
     }
     const notes = visible.has('divergence') ?
       divergences(confirmed, x, y, rsiY, left, right, top, base, compact) : null
@@ -330,7 +350,7 @@ const IndicatorChart = (() => {
       const at = clamp(xx, 49, w - 49)
       rectangle(at - 46, floor + 2, 92, 24, '#354355')
       label(inProgress ? '진행 중' : stamp(bar.closeTime), at, floor + 14, '#f2f6fb')
-      tooltip(bar, price, xx > w * 0.5, inProgress, notes?.get(bar.time), indicators)
+      tooltip(bar, price, xx > w * 0.5, inProgress, notes?.get(bar.time), indicators, projected)
     }
   }
 
