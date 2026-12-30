@@ -72,3 +72,101 @@ form label{display:block;font-size:.92rem;color:#afbdd0;margin:12px 0}form input
 @media(max-width:780px){.dayGrid{grid-template-columns:minmax(0,1fr)}.dayView{border-left:0;border-top:1px solid var(--line);padding:14px 4px 0}#volState{margin-left:auto}#session{padding:14px}#levelTime{order:3;width:100%}#session .sectionhead{flex-wrap:wrap;gap:5px}}
 @media(max-width:570px){#ticker{margin:4px 10px;grid-template-columns:72px minmax(0,1fr) 98px;gap:10px;padding:7px 9px;font-size:.78rem}#mini{height:34px}.microHead b,.microFlow b{font-size:.82rem}.microFlow>div:first-child{gap:3px}.level{padding:7px;gap:4px;font-size:.83rem}.level>span:first-child{gap:5px}.level .atrDist{font-size:.76rem}#session{padding:12px}#contextStats{gap:5px 11px}.dayView p{font-size:.88rem}.dayView h3{font-size:.93rem}}
 @media(max-width:385px){#ticker{grid-template-columns:68px minmax(0,1fr) 68px;gap:8px}.microFlow>div:first-child{flex-direction:column;align-items:stretch;text-align:right}.split{margin-top:4px}.level{grid-template-columns:1.12fr 1fr .87fr 1fr;font-size:.76rem;gap:2px}.level .atrDist{font-size:.71rem}.level i{width:6px;height:6px}#volState{margin-left:0}.level>span:first-child{gap:4px}}
+
+
+/* One instrument and the same three closed horizons, regardless of chart selection. */
+#synthesis{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,3fr);margin-bottom:var(--unit);overflow:hidden;background:linear-gradient(108deg,#1c2027 0%,#131923 45%,#111721 100%);font-variant-numeric:tabular-nums}
+#synthesis[data-direction=up]{background:linear-gradient(105deg,#112729,#121923 45%,#111721)}
+#synthesis[data-direction=down]{background:linear-gradient(105deg,#291d27,#141922 45%,#111721)}
+#decision{padding:14px 19px 15px;min-width:0}
+#scope{font-weight:630;font-size:.92rem;white-space:nowrap}
+#basisTime,.ruleTime,.ruleGap{color:#aebccf;font-size:.82rem}
+#method{font-size:.78rem;border-bottom:1px dotted #9badc4;min-height:22px;color:#becce0}
+#method:hover{color:var(--accent)}
+.verdict{margin:4px 0 6px;gap:11px;line-height:1.3;flex-wrap:wrap}
+#stance{font-size:1.55rem;letter-spacing:-.045em;font-weight:750}
+#tempo{color:#ecf1f8;font-weight:600;font-size:1rem}
+#reason{font-size:.92rem;line-height:1.48;color:#c9d3e2;letter-spacing:-.018em}
+#frameBias{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
+#frameBias:empty{display:none}
+#frameBias button{font-size:.83rem;gap:7px;color:#c2cddd;border:1px solid #34404e;padding:4px 9px;min-height:27px;border-radius:6px;background:#0c121b88}
+#frameBias button:hover,#frameBias button[aria-pressed=true]{border-color:#66788c;color:#fff;background:#23303e99}
+#closeRules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:0;margin:14px 0}
+.closeRule{padding:3px clamp(12px,1.5vw,24px);border-left:1px solid #2b3745;display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0}
+.ruleTime{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:.86rem;line-height:1.3}
+.ruleAlarm{color:#9bb3cc;min-height:28px;min-width:28px;border-radius:5px;margin-right:-4px}
+.ruleAlarm:hover{background:#ffffff12}
+.ruleValue{font-size:1.34rem;letter-spacing:-.03em;white-space:nowrap;font-weight:710}
+.ruleValue small{font-size:.9rem;font-weight:550;color:#d4deeb}
+.closeRule strong{font-size:.95rem}
+.ruleGap{font-size:.83rem}
+.ruleGap.reached{color:#ffcc8b}
+.keyRule{background:#ffffff04}
+.takeaway,.insight{color:#cbd8e8;font-size:.94rem;line-height:1.57;letter-spacing:-.016em}
+.takeaway{border-left:2px solid #6d9ed8;padding:2px 12px;margin:0 19px 14px}
+#flowNote{margin-left:0}
+#spreadNote{border-top:1px solid var(--line);padding:11px 19px 13px}
+#momentumNote{font-size:.88rem;line-height:1.5;margin:10px 0 0;padding:10px 0 1px;border-top:1px solid var(--line);grid-column:1/-1}
+#candleNote{margin-bottom:10px}
+.ma .lineHint{font-size:.84rem;color:#cbd8e8;margin-top:8px}
+.flowCard .meaning{border-top:1px solid var(--line);padding-top:9px;margin-top:10px;color:#cbd8e8}
+#sessionTake{margin:7px 0 0;color:#dce7f6;font-weight:520}
+#tapeHint{display:block;text-align:right;font-size:.78rem;color:#bccadd;margin-top:3px;line-height:1.3}
+#ticker{grid-template-columns:94px minmax(65px,1fr) 154px}
+#ticker .microFlow{min-width:0}
+@media(max-width:1180px){
+ #synthesis{grid-template-columns:1.8fr 3fr}
+ #decision{padding:13px 14px}
+ #frameBias{gap:5px}
+ #frameBias button{font-size:.81rem;padding:4px 7px;gap:5px}
+ .closeRule{padding:3px 12px}
+ .ruleValue{font-size:1.25rem}
+ .ruleTime{font-size:.82rem}
+}
+@media(max-width:1010px){
+ #synthesis{grid-template-columns:1fr}
+ #decision{display:grid;grid-template-columns:minmax(286px,1fr) minmax(0,1fr);padding:12px 16px;gap:4px 15px}
+ #decision>.row:first-child{grid-column:1;grid-row:1}
+ .verdict{grid-row:2;grid-column:1;margin:0}
+ #reason{grid-column:2;grid-row:1/3;align-self:center}
+ #frameBias{grid-column:1/-1;grid-row:3;margin-top:3px}
+ #closeRules{border-top:1px solid var(--line);margin:0}
+ #closeRules:empty{display:none}
+ .closeRule{padding:9px 15px;gap:2px}
+ .closeRule:first-child{border:0}
+}
+@media(max-width:700px){
+ #decision{display:block}
+ .verdict{margin:5px 0}
+ #frameBias{margin-top:8px}
+ #basisTime{font-size:.76rem}
+ #reason{font-size:.89rem}
+ #tapeHint{font-size:.75rem}
+ #ticker{grid-template-columns:76px minmax(25px,1fr) 127px;gap:8px}
+ #closeRules{display:flex;flex-direction:column;gap:0}
+ .closeRule{display:grid;grid-template-columns:1.08fr 1fr 29px;align-items:center;gap:1px 8px;padding:10px 15px;border-left:0;border-top:1px solid var(--line)}
+ .ruleTime{display:contents}
+ .ruleTime span{grid-column:1;grid-row:1;font-size:.8rem}
+ .ruleAlarm{grid-column:3;grid-row:1/3;min-height:38px;margin:0}
+ .ruleValue{grid-column:2;grid-row:1;font-size:1.02rem;text-align:right}
+ .ruleValue small{font-size:.8rem}
+ .closeRule strong{grid-column:1;grid-row:2;font-size:.9rem}
+ .ruleGap{grid-column:2;grid-row:2;font-size:.78rem;text-align:right}
+ #closeRules:not(:has(button)) .closeRule{grid-template-columns:1fr 1fr}
+ #momentumNote{font-size:.89rem}
+ .takeaway,#spreadNote{font-size:.89rem}
+ .takeaway{margin:0 12px 14px;padding-left:9px}
+ #spreadNote{padding:12px}
+ .ma .lineHint{font-size:.8rem}
+}
+@media(max-width:395px){
+ #frameBias button{font-size:.77rem;padding:5px 6px;gap:3px}
+ #scope{font-size:.82rem}
+ #decision,.closeRule{padding-left:10px;padding-right:10px}
+ #method,#basisTime{font-size:.75rem}
+ .ruleTime span,.ruleGap{font-size:.75rem}
+ .closeRule{gap:2px 4px}
+ .ruleValue{font-size:.93rem}
+ .ruleValue small{font-size:.77rem}
+ #ticker{grid-template-columns:66px minmax(20px,1fr) 116px}
+}

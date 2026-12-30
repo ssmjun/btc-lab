@@ -101,6 +101,10 @@ function drawTape(force=false){
  $('tickAge').textContent=data.elapsed?'최근 '+data.elapsed+'초':'체결 수신 중'
  $('tickMove').textContent=labelPct(change,3)
  $('tickMove').style.color=color
+ const pressure=num(data.buyPct)?data.buyPct>=55?1:data.buyPct<=45?-1:0:0
+ $('tapeHint').textContent=data.elapsed<10?'체결 집계 중':!num(data.buyPct)?'체결량 미확인':!pressure?'매수·매도 균형':
+   pressure*change>0?(pressure>0?'매수 우위 · 가격 상승':'매도 우위 · 가격 하락'):
+   (pressure>0?'매수 우위 · 상승 미확인':'매도 우위 · 하락 미확인')
  $('pressure').textContent=num(data.buyPct)?fmt(data.buyPct,1)+'%':'—'
  $('pressure').style.color=num(data.buyPct)?byTone(data.buyPct-50):'#abb5c6'
  document.querySelector('.split i').style.width=(data.buyPct??0)+'%'
@@ -172,6 +176,11 @@ function dayView(){
  const slope=!num(v)?'':v===0?'두 거래량 평균이 같습니다.':v>0?'단기 거래량이 장기 평균보다 많습니다.':sgn>0?'단기 거래량은 장기 평균보다 적지만 격차가 줄었습니다.':'단기 거래량이 장기 평균을 밑돕니다.'
  $('sessionWhy').textContent=seriesName+'이 '+(vwap?vwap+'에서 ':'')+'마감했습니다. '+volume+' '+slope
  $('volState').textContent=kst(b.closeTime)+' 마감'
+ const focus=today&&b.close>=s.high&&num(s.high)?['전일 고가',s.high]:today&&b.close<=s.low&&num(s.low)?['전일 저가',s.low]:['당일 시가',s.open]
+ const level=focus[1]
+ $('sessionTake').textContent=!today||!num(level)?'새 거래일의 첫 '+seriesName+' 마감으로 시가 위아래를 확인합니다.':
+  b.close===level?'기준선에서 마감했습니다. 다음 종가로 방향을 확인하세요.':
+  focus[0]+' '+price(level)+(b.close>level?' 아래로 다시 마감하면 이 선의 지지력이 약해집니다.':' 위로 다시 마감하면 이 선이 저항으로 작용한다는 해석이 약해집니다.')
  html('contextStats','<span>ATR 14 <b>'+price(s.atr)+'</b></span><span>거래량 PVO <b>'+labelPct(v)+'</b></span><span>직전 <b>'+labelPct(s.pvoPrev)+'</b></span>')
 }
 $('keyLevels').onclick=e=>{
@@ -255,7 +264,7 @@ function distances(){
  html('distance',periods.map((n,i)=>{
   const key='gap'+n,v=b[key],old=prev[key]
   const drift=!num(old)||!num(v)?'—':v===old?'유지':v*old<0?(v>0?'상향 돌파':'하향 이탈'):Math.abs(v)>Math.abs(old)?'확대':'축소'
-  return '<article class="ma"><div class="row maTop"><span style="color:'+palette[i]+'">'+type.toUpperCase()+' '+n+'</span><b>'+price(b['ma'+n])+'</b></div><div class="gaps"><span>종가 이격</span><b class="'+tone(v)+'">'+labelPct(v)+'</b></div>'+rail(50+50*v/max,byTone(v),[50],50)+'<div class="now"><span>직전 '+labelPct(old)+'</span><span>'+drift+'</span></div>'+(p?'<div class="now"><span>진행 이격</span><b class="'+tone(p[key])+'">'+labelPct(p[key])+'</b></div>':'')+'</article>'
+  return '<article class="ma"><div class="row maTop"><span style="color:'+palette[i]+'">'+type.toUpperCase()+' '+n+'</span><b>'+price(b['ma'+n])+'</b></div><div class="gaps"><span>종가 이격</span><b class="'+tone(v)+'">'+labelPct(v)+'</b></div>'+rail(50+50*v/max,byTone(v),[50],50)+'<div class="now"><span>직전 '+labelPct(old)+'</span><span>'+drift+'</span></div>'+(p?'<div class="now" data-live-gap><span>진행 이격</span><b class="'+tone(p[key])+'">'+labelPct(p[key])+'</b></div>':'')+'<p class="lineHint">'+interpretation.byPeriod[n]+'</p></article>'
  }).join(''))
  html('spreads','<span>이평선 간 이격</span>'+[[20,60],[60,120],[120,240]].map(([n,m])=>{
    const gap=diff(b['ma'+n],b['ma'+m]),before=diff(prev['ma'+n],prev['ma'+m])
@@ -269,7 +278,7 @@ function readBar(b){
  const c=dir==='up'?'up':dir==='down'?'down':'accent'
  const next=dir==='neutral'?['상방','하방']:['강화','무효']
  const tag=cutoff?'복기':!liveWanted?'저장본':!aligned(pair,minutes)||!fresh()?'직전 마감':'마감'
- $('readLabel').textContent=names[minutes]+'봉 관점 · '+tag
+ $('readLabel').textContent=names[minutes]+'봉 해석 · '+tag
  const d=b.divergence
  html('divergence','<div class="row"><b>RSI 다이버전스</b>'+(d?'<b class="'+(d.kind==='bullish'?'up':'down')+'">'+d.label+'</b>':'<span>최근 확정 없음</span>')+'</div>'+(d?'<small>'+kst(d.confirmedAt)+' 확정 · '+d.age+'봉 전 · RSI '+fmt(d.from.rsi,1)+' → '+fmt(d.to.rsi,1)+'</small>':''))
  levels=r.levels||[]
@@ -309,7 +318,7 @@ function readout(){
   html('measures',row('VWAP 이격',v==null?'계산 대기':v>0?'평균가 위':v<0?'평균가 아래':'평균가 일치',labelPct(v),rail(v==null?null:50+v*25,byTone(v),[50],50))+
     row('RSI 14',rsiText,fmt(rsi,1),rail(rsi,'transparent',[30,50,70],0,'rsi'))+
     row('상대 거래량',asVol,multiple(vol),rail(volPct,vol>=1?amber:'#889bb8',[50]))+
-    row('매수 주도 비중',buy==null?(flowPending&&!cutoff?'집계 대기':'자료 없음'):buy>50?'매수 우위':buy<50?'매도 우위':'균형',buy==null?'—':fmt(buy,1)+'%',rail(buy,byTone(buy-50),[50],50)))
+    row('매수 주도 비중',buy==null?(flowPending&&!cutoff?'집계 대기':'자료 없음'):buy>=55?'매수 우위':buy<=45?'매도 우위':'균형',buy==null?'—':fmt(buy,1)+'%',rail(buy,byTone(buy-50),[50],50)))
 }
 function chart(){
   const bars=view[minutes],b=bars.at(-1)
@@ -353,7 +362,8 @@ function drawFlow(){
   const oiLine=num(f.oi)&&oi.length===96?spark(oi.map(x=>x[1]),blue,'oiSpark'):''
   const fundLine=num(f.fundingPct)&&values.length>1?spark(values.map(x=>x[1]),amber,'fundSpark'):''
   const oiExplanation=num(f.oiChange1h)?'1시간 동안 가격 '+labelPct(chg)+', 미결제약정 '+labelPct(f.oiChange1h)+'입니다.':wait
-  const fundingExplanation=f.fundingPct===null?wait:f.fundingPct>0?'이번 정산에서는 롱이 숏에 지급했습니다.':f.fundingPct<0?'이번 정산에서는 숏이 롱에 지급했습니다.':'이번 정산의 펀딩비는 0입니다.'
+  const fundingExplanation=f.fundingPct===null?wait:interpretation.funding
+  if(!num(f.oiChange1h)&&wait.includes('대기'))$('flowNote').textContent='거래소에서 마감 시점의 수급을 집계하고 있습니다. 가격과 미결제약정이 함께 확인되면 해석을 표시합니다.'
   function card(title,tag,text,body){
     return '<article class="panel flowCard"><div class="row"><h3>'+title+'</h3><small class="end">'+tag+'</small></div><div class="row value">'+text+'</div>'+body+'</article>'
   }
@@ -361,9 +371,9 @@ function drawFlow(){
   const noTaker=base.venue==='okx'?'OKX 마감 통계 미제공 · 최근 체결은 차트 위에서 확인하세요.':wait
   html('flows',card('주도 체결량',names[minutes]+'봉',
     num(buy)?'<b class="up">매수 '+fmt(buy,1)+'%</b><small class="end">매도 '+fmt(100-buy,1)+'%</small>':'<b>—</b>',
-    num(buy)?'<div class="balance"><span style="width:'+buy+'%"></span></div><p>매수 '+fmt(b.buy,2)+' · 매도 '+fmt(b.volume-b.buy,2)+' '+slug(pair)+'</p>':'<p>'+noTaker+'</p>')+
+    num(buy)?'<div class="balance"><span style="width:'+buy+'%"></span></div><p>매수 '+fmt(b.buy,2)+' · 매도 '+fmt(b.volume-b.buy,2)+' '+slug(pair)+'</p><p class="meaning">'+interpretation.taker+'</p>':'<p>'+noTaker+'</p>')+
     (oiNow?card('미결제약정',time(oiNow.time)+' KST','<b>'+fmt(oiNow.value,2)+'</b><small>'+slug(pair)+'</small>','<p>현재 수량 · 마감 기준 변화율은 제공되지 않습니다.</p>'):
-    card('미결제약정 변화','1시간', '<b>'+labelPct(f.oiChange1h)+'</b><small>'+ (num(f.oi)?fmt(f.oi,0)+' '+slug(pair):'')+'</small>'+oiLine,'<p>'+oiExplanation+'</p>'))+
+    card('미결제약정 변화','1시간', '<b>'+labelPct(f.oiChange1h)+'</b><small>'+ (num(f.oi)?fmt(f.oi,0)+' '+slug(pair):'')+'</small>'+oiLine,'<p>'+oiExplanation+'</p>'+(num(f.oiChange1h)?'<p class="meaning">'+interpretation.oi+'</p>':'' )))+
     card('확정 펀딩률',f.fundingTime?kst(f.fundingTime)+' 정산':'정산 자료 확인','<b>'+labelPct(f.fundingPct,5)+'</b>'+fundLine,'<p>'+fundingExplanation+'</p>'))
 }
 function details(){
@@ -372,6 +382,82 @@ function details(){
   const fields=[['시가',price(b.open)],['고가',price(b.high)],['저가',price(b.low)],['종가',price(b.close)],['거래량 · '+slug(pair),fmt(b.volume)],['ATR 14',price(b.atr)],...periods.map(n=>[type.toUpperCase()+' '+n,price(b['ma'+n])]),['VWAP',price(b.vwap)],['상단까지 변화율',labelPct(diff(b.priorHigh,b.close))],['하단까지 변화율',labelPct(diff(b.priorLow,b.close))],['윗꼬리',fmt(b.upperWickRatio*100,1)+'%'],['몸통',fmt(b.bodyRatio*100,1)+'%'],['아랫꼬리',fmt(b.lowerWickRatio*100,1)+'%']]
   html('raw',fields.map(([name,v])=>'<div class="rawval"><small>'+name+'</small><b>'+v+'</b></div>').join(''))
 }
+let overview,interpretation
+const marketStale=()=>liveWanted&&!cutoff&&(!fresh()||!aligned(pair,15)||base.venue!==selected)
+const timeLabel=t=>kst(t).slice(-5)
+function summarize(){
+ const b=current(),previous=view[15].findLast(v=>v.closeTime===b.closeTime-3600000)
+ interpretation=Insights.read(view[minutes],{type,minutes,digits:dec[slug(pair)],flow:Flow.read(flows[pair],b.closeTime),change1h:diff(b.close,previous?.close)})
+ overview=Timeframes.read(view,{anchor,digits:dec[slug(pair)],type})
+ const q=overview
+ const pending=liveWanted&&!cutoff&&(base.venue!==selected||!aligned(pair,15)||source==='saved'&&!streaming())
+ const tag=cutoff?'복기':!liveWanted?'저장본':marketStale()?'직전 자료':'마감 기준'
+ const headline=$('synthesis')
+ const unavailable=!q.ready||pending
+ headline.dataset.direction=unavailable?'flat':tone(q.core)
+ $('scope').textContent=slug(pair)+' 종합 관점'
+ $('basisTime').textContent=pending?'마감 확인 중':tag+' · '+kst(anchor)+' KST'
+ $('stance').className=unavailable?'dim':q.core?tone(q.core):'accent'
+ $('stance').textContent=pending?'동기화 중':q.title
+ $('tempo').textContent=unavailable?'':q.timing
+ $('reason').textContent=pending?'선택한 거래소의 15분·1시간·4시간 마감 봉을 맞추고 있습니다.':q.why
+ $('method').textContent=type.toUpperCase()+' 20'
+ $('frameBias').innerHTML=unavailable?'':q.rows.map(row=>{
+   const m=row.minutes,d=row.dir
+   return '<button data-horizon="'+m+'" aria-pressed="'+(m===minutes)+'" title="'+names[m]+'봉 차트 보기 · '+timeLabel(row.closeTime)+' 마감">'+names[m]+' <b class="'+tone(d)+'">'+(d>0?'강세':d<0?'약세':'중립')+'</b></button>'
+ }).join('')
+ const active=!cutoff&&liveWanted&&!marketStale()
+ html('closeRules',unavailable?'':q.levels.map((l,i)=>{
+   const up=l.op==='gte',frame=l.both?'1·4시간':names[l.m]
+   const label=frame+' '+timeLabel(l.when)+' 마감',clause=price(l.value)+(up?' 이상':' 이하')
+   const action=active?'<button class="ruleAlarm" aria-label="'+label+' '+clause+' 알림 설정" title="해당 봉 마감 알림" data-rule="'+i+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 21h4"/></svg></button>':''
+   const color=l.title.includes('해제')?'accent':up?'up':'down'
+   return '<div class="closeRule'+(i===1&&!q.same?' keyRule':'')+'"><div class="ruleTime"><span>'+label+'</span>'+action+'</div><b class="ruleValue">'+price(l.value)+' <small>'+(up?'이상':'이하')+'</small></b><strong class="'+color+'">'+l.title+'</strong><span class="ruleGap" id="distance'+i+'"></span></div>'
+ }).join(''))
+ $('compareNote').textContent=unavailable?'마감 조건은 세 시간봉의 기준 시각을 맞춘 뒤 표시합니다.':q.compare
+ $('maNote').textContent=interpretation.moving
+ $('spreadNote').textContent=interpretation.spread
+ $('momentumNote').textContent=interpretation.momentum
+ $('candleNote').textContent=interpretation.candle
+ $('flowNote').textContent=interpretation.flow
+ ruleStatus()
+}
+function ruleStatus(){
+ const v=marketStale()?null:mark(pair,15)
+ for(const [i,l] of (overview?.levels||[]).entries()){
+   const item=$('distance'+i)
+   if(!item)continue
+   const hit=num(v)&&(l.op==='gte'?v>=l.value:v<=l.value)
+   const message=!num(v)?'종가로 확인':hit?'도달 · 마감 대기':'현재가에서 '+labelPct(diff(l.value,v))
+   if(item.textContent!==message)item.textContent=message
+   item.classList.toggle('reached',hit)
+ }
+}
+$('frameBias').onclick=e=>{
+ const hit=e.target.closest('[data-horizon]')
+ if(!hit)return
+ minutes=Number(hit.dataset.horizon);paint()
+ $('frameBias').querySelector('[data-horizon="'+minutes+'"]').focus({preventScroll:true})
+}
+$('closeRules').onclick=e=>{
+ const hit=e.target.closest('[data-rule]')
+ if(!hit||marketStale()||cutoff)return
+ const l=overview.levels[Number(hit.dataset.rule)]
+ if(l&&l.when>Date.now()&&liveBar(pair,l.m))openAlert(l)
+ else modal('마감 조건 갱신 중','<p>해당 시간봉의 새 시세를 확인한 뒤 다시 알림을 설정할 수 있습니다.</p>')
+}
+$('method').onclick=()=>{
+ const levels=overview.ready&&!marketStale()?overview.rows.map(row=>{
+  const d=row.slope
+  return '<div class="record row"><b>'+names[row.minutes]+'봉</b><span>'+timeLabel(row.closeTime)+' 종가 '+price(row.price)+'</span><span>20선 '+price(row.line)+' · '+(d>0?'상승':d<0?'하락':'보합')+'</span></div>'
+ }).join(''):''
+ modal('종합 관점 읽기','<p>종가가 선택한 '+type.toUpperCase()+' 20보다 높으면 강세, 낮으면 약세, 같으면 중립입니다. 1시간과 4시간이 나란히 강세면 상승 우세, 나란히 약세면 하락 우세입니다. 두 봉이 엇갈리거나 한쪽이 중립이면 관망합니다.</p>'+levels+
+  '<p>15분봉은 추세를 따라가는지, 반등이나 조정인지 구분합니다. 기울기는 3봉 전 20선과 비교합니다. 단일 봉의 돌파·다이버전스 해석은 종합 방향과 다를 수 있습니다.</p>'+
+  '<h3>어느 가격에서 바뀌나요?</h3><p>다음 봉의 이평 변화까지 반영합니다. 다음 종가가 20선과 일치하는 가격은 SMA에서 최근 19개 종가의 평균, EMA에서 마지막 확정 20선입니다. 종가가 이 선에 닿으면 기존 우세가 풀리고, 반대쪽으로 넘어가야 그 봉의 방향이 바뀝니다.</p>'+
+  '<p>가격은 거래 단위에 맞춘 이상·이하 조건입니다. 1시간·4시간이 동시에 마감할 때는 두 조건을 함께 계산합니다. 제시한 상·하단 사이에서는 관망합니다. 현재가로 조건에 도달해도 종가 확인 전까지 판정을 유지합니다.</p>'+
+  '<p>표시한 시각은 한국시간이며 관점은 추세를 비교하는 규칙입니다. 매매 확률이나 수익 예측이 아닙니다.</p>')
+}
+
 function paint(){
   modeKey=viewKey()
   anchor=cutoff??latest()
@@ -379,9 +465,9 @@ function paint(){
     const list=series[pair][m]
     return [m,cutoff?list.slice(0,endIndex(list,anchor)+1):list]
   }))
-  const focused=document.activeElement?.closest?.('[data-line],[data-pair],[data-frame]')
-  prepareLevels();status();marketTiles();drawTape(true);chart();readout();dayView();compare();drawFlow();details();distances();remember()
-  if(focused)for(const key of ['line','pair','frame'])if(focused.dataset[key])document.querySelector('[data-'+key+'="'+focused.dataset[key]+'"]')?.focus({preventScroll:true})
+  const focused=document.activeElement?.closest?.('[data-line],[data-pair],[data-frame],[data-horizon],[data-rule]')
+  prepareLevels();status();summarize();marketTiles();drawTape(true);chart();readout();dayView();compare();drawFlow();details();distances();remember()
+  if(focused)for(const key of ['line','pair','frame','horizon','rule'])if(focused.dataset[key])document.querySelector('[data-'+key+'="'+focused.dataset[key]+'"]')?.focus({preventScroll:true})
 }
 function jump(i){
   const seriesForFrame=series[pair][minutes]
@@ -426,6 +512,8 @@ function modal(title,content){
 }
 $('dismiss').onclick=()=>$('modal').close()
 $('help').onclick=()=>modal('지표 읽기',
+  '<h3>종합 관점과 개별 봉 해석</h3><p>종합은 1시간과 4시간 종가의 20선 위아래로 정하고 15분으로 반등·조정을 구분합니다. 상단의 SMA 20 또는 EMA 20을 누르면 기준을 볼 수 있습니다. 다음 봉의 20선 변화를 반영하므로 지금 표시된 이평값과 다를 수 있습니다. 차트 옆 강화·무효 기준은 선택한 봉의 직전 구조와 현재 이평값을 고정해서 비교합니다.</p>'+
+  '<p>이평 이격을 ATR 14로 나눠 0.25배 이내를 근접, 2배 이상을 큰 이격으로 표시합니다. 주도 체결량 해석에서는 매수 비중이 55% 이상이면 매수 우위, 45% 이하면 매도 우위로 봅니다. 이 구분은 화면 해석용 기준입니다.</p>'+
   '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
   '<h3>직전 20봉의 경계</h3><p>선택한 봉을 제외한 직전 20봉의 최고가와 최저가입니다. 종가가 범위 밖에서 끝나야 돌파나 이탈로 표시합니다. 꼬리만 경계를 넘고 돌아온 경우는 따로 표시합니다. 차트 위 지표 이름을 누르면 각 선을 숨기거나 켤 수 있습니다.</p>'+
   '<h3>EMA와 VWAP</h3><p>이동평균이 20봉 &gt; 60봉 &gt; 120봉 &gt; 240봉이면 정배열, 반대는 역배열입니다. VWAP은 매일 한국시간 09시부터 선택한 주기의 고가·저가·종가 평균을 거래량으로 가중한 가격입니다. 이격 막대는 중앙이 VWAP이고 양 끝이 ±2%입니다. 범위를 넘으면 끝에 표시합니다.</p>'+
@@ -441,7 +529,7 @@ $('json').onclick=()=>{
     const a=series[s][m],b=a[endIndex(a,anchor)]
     return [m,{...b,...Flow.read(flows[s],b.closeTime)}]
   })))
-  const payload={source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:Outlook.read(view,minutes,type),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
+  const payload={symbol:pair,combined:overview,interpretation,source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:Outlook.read(view,minutes,type),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
   modal('마감봉 지표 JSON','<div class="row"><b>'+pair+' · '+names[minutes]+'</b><button id="save" class="outline end">두 종목 저장</button></div><pre id="packet"></pre>')
   $('packet').textContent=JSON.stringify(packets[pair][minutes],null,2)
   $('save').onclick=()=>{
@@ -470,6 +558,10 @@ function checkAlert(){
  else{
   const bars=series[a.symbol][a.m]
   const hit=bars.find(b=>b.closeTime>a.start&&match(a,b.close))
+  if(a.deadline&&bars.at(-1).closeTime>=a.deadline&&hit?.closeTime!==a.deadline){
+    a.hit=slug(a.symbol)+' '+names[a.m]+'봉 · '+kst(a.deadline)+' 마감 · '+(bars.some(b=>b.closeTime===a.deadline)?'설정한 가격 조건 미충족':'해당 봉 확인 불가')
+    noteAlert();return
+  }
   if(!hit){a.start=Math.max(a.start,bars.at(-1).closeTime);return}
   p=hit.close;t=hit.closeTime
  }
@@ -484,14 +576,17 @@ $('story').onclick=e=>{
  if(index!==undefined&&levels[index]&&liveBar())openAlert(levels[index])
 }
 function openAlert(level){
+ const m=level?.m||minutes
+ const deadline=level?.when||null
+ const checkPrice=()=>liveBar(pair,m)&&(!deadline||Date.now()<deadline)
  const p=level?Number(level.value.toFixed(dec[slug(pair)])):liveBar()?.close??current().close
  modal('가격 알림', (alertData?'<p>'+slug(alertData.symbol)+' '+price(alertData.target,alertData.symbol)+' '+sideText[alertData.side]+' · '+(alertData.kind==='last'?'관측가':names[alertData.m]+'봉 종가')+'</p><button id="removeAlert" class="outline">알림 해제</button>':'')+
-  '<form id="setAlert"><label>'+pair+' 기준가 · USDT<input name="value" type="number" min="0.0001" step="any" value="'+p+'" required></label><label>방향<select name="side"><option value="up">이상</option><option value="down">이하</option><option value="gt">초과</option><option value="lt">미만</option></select></label><label>확인 방식<select name="kind"><option value="close">'+names[minutes]+'봉 마감</option><option value="last">관측가</option></select></label><p>이 탭에서 실시간 수신 중인 동안 한 조건을 화면에 표시합니다. 새 조건은 기존 알림을 대체합니다. 저장본으로 전환하거나 거래소를 바꾸면 해제됩니다. 새로고침하면 해제됩니다. 수신 사이의 순간적인 가격은 놓칠 수 있습니다.</p><button class="solid" '+(!liveBar()?'disabled':'')+'>알림 설정</button></form>')
+  '<form id="setAlert"><label>'+pair+' 기준가 · USDT<input name="value" type="number" min="0.0001" step="any" value="'+p+'" required></label><label>방향<select name="side"><option value="up">이상</option><option value="down">이하</option><option value="gt">초과</option><option value="lt">미만</option></select></label><label>확인 방식<select name="kind"><option value="close">'+names[m]+'봉 마감'+(deadline?' · '+kst(deadline)+' 한 번':'')+'</option>'+(deadline?'':'<option value="last">관측가</option>')+'</select></label><p>이 탭에서 실시간 수신 중인 동안 한 조건을 화면에 표시합니다. 새 조건은 기존 알림을 대체합니다. 저장본으로 전환하거나 거래소를 바꾸면 해제됩니다. 새로고침하면 해제됩니다. 수신 사이의 순간적인 가격은 놓칠 수 있습니다.</p><button class="solid" '+(!checkPrice()?'disabled':'')+'>알림 설정</button></form>')
  if(level)$('setAlert').elements.namedItem('side').value=({gte:'up',lte:'down',gt:'gt',lt:'lt'})[level.op]
  if($('removeAlert'))$('removeAlert').onclick=()=>{alertData=null;noteAlert();$('modal').close()}
- $('setAlert').onsubmit=e=>{e.preventDefault();if(!liveBar())return
+ $('setAlert').onsubmit=e=>{e.preventDefault();if(!checkPrice()){ $('modal').close();return }
  const f=new FormData(e.target)
- alertData={symbol:pair,m:minutes,kind:f.get('kind'),side:f.get('side'),target:Number(f.get('value')),start:Date.now()}
+ alertData={symbol:pair,m,deadline,kind:f.get('kind'),side:f.get('side'),target:Number(f.get('value')),start:Date.now()}
  $('modal').close();noteAlert()}
 }
 $('maType').onclick=e=>{
@@ -532,7 +627,7 @@ function repaint(){
  const b=liveBar(),projected=provisional(),value=mark()
  drawTape()
  if(value==null)return
- liveLevels()
+ liveLevels();ruleStatus()
  for(const s of symbols){
    const v=mark(s,15),tile=$('markets').querySelector('[data-pair="'+s+'"]')
    if(!tile)continue
@@ -544,7 +639,7 @@ function repaint(){
  showPrice($('quote').querySelector('b'),price(value))
  if(streaming())$('stamp').textContent='수신 '+time(feed.received[pair])+' KST'
  if(!b)return
- if(projected)$$('.ma .now:last-child b').forEach((el,i)=>{
+ if(projected)$$('.ma .now[data-live-gap] b').forEach((el,i)=>{
    const v=projected['gap'+periods[i]]
    el.textContent=labelPct(v);el.className=tone(v)
  })

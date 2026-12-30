@@ -26,6 +26,14 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
  <div class="warn" id="notice" hidden></div>
  <div class="topbar"><div id="markets" role="group" aria-label="종목 선택"></div><div class="panel timing"><span id="tickerLabel"></span><b id="timer">—</b><button class="outline" id="alarm">가격 알림</button></div></div>
  <div class="warn" role="status" id="alertInfo" hidden></div>
+ <section class="panel" id="synthesis" aria-label="세 시간봉 종합 관점">
+  <div id="decision">
+   <div class="row"><h2 id="scope">종합 관점</h2><span id="basisTime"></span><button id="method" class="end" title="종합 관점 계산 기준" aria-label="종합 관점 계산 기준">SMA 20</button></div>
+   <div class="row verdict"><strong id="stance">마감 확인 중</strong><span id="tempo"></span></div>
+   <p id="reason"></p><div id="frameBias" role="group" aria-label="시간봉별 강약과 차트 전환"></div>
+  </div>
+  <div id="closeRules" aria-label="다음 봉 마감 조건"></div>
+ </section>
  <div class="board" id="board">
   <section class="panel chart">
    <div class="row chartHead">
@@ -35,7 +43,7 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
    <div id="ticker" hidden>
     <div class="microHead"><span id="tickAge"></span><b id="tickMove"></b></div>
     <div id="mini"><svg viewBox="0 0 320 38" preserveAspectRatio="none" aria-label="최근 최대 60초의 체결가"><defs><linearGradient id="shade" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".25"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path id="tickShade" fill="url(#shade)"/><path id="tickLine" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><i id="tickDot"></i></div>
-    <div class="microFlow"><div><span>매수 주도</span><b id="pressure"></b></div><div class="split"><i></i></div></div>
+    <div class="microFlow"><div><span>매수 주도</span><b id="pressure"></b></div><div class="split"><i></i></div><span id="tapeHint"></span></div>
    </div>
    <div id="legend" class="row" aria-label="차트 표시 지표"></div>
    <div id="plot"><button id="resume" class="outline" hidden>복기 중 · 실시간 복귀</button><canvas tabindex="0" aria-label="캔들 및 거래량. 이전 봉 버튼이나 좌우 방향키로 복기를 시작할 수 있습니다."></canvas><div class="tooltip" hidden></div></div>
@@ -50,7 +58,7 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
    <div class="row"><h2 id="readLabel">마감봉 해석</h2><span class="end muted" id="readTime"></span></div>
    <div id="story"></div>
    <div id="extent"></div>
-   <div id="divergence"></div><div id="measures"></div>
+   <div id="divergence"></div><div id="measures"></div><p id="momentumNote" class="insight"></p>
   </aside>
  </div>
  <section id="session" class="panel">
@@ -60,28 +68,28 @@ if (/^#(chart|intraday|research|signals|intelligence|futures|liq|chain|backtest|
     <div class="dayView">
       <div class="row"><h3 id="sessionView"></h3><span id="volState" class="end"></span></div>
       <small id="sessionAlert" class="accent" hidden></small><p id="sessionWhy"></p>
-      <div id="contextStats"></div>
+      <div id="contextStats"></div><p id="sessionTake"></p>
     </div>
   </div>
  </section>
  <section id="averages" class="panel">
   <div class="row sectionhead"><h2>이평선과의 거리</h2><span id="maLabel"></span><div id="maType" class="seg end"><button data-ma="sma">단순 SMA</button><button data-ma="ema">지수 EMA</button></div></div>
-  <div id="distance"></div><div id="spreads"></div>
+  <p class="takeaway" id="maNote"></p><div id="distance"></div><div id="spreads"></div><p class="insight" id="spreadNote"></p>
  </section>
  <section id="compare" class="panel compare">
   <div class="row sectionhead"><h2>시간대별 흐름</h2><span id="alignment"></span><small class="end">각 시간대의 마지막 마감 기준</small></div>
-  <div id="matrix"></div>
+  <p class="takeaway" id="compareNote"></p><div id="matrix"></div>
  </section>
  <section id="flow">
   <div class="row sectionhead"><h2>선물 수급</h2><span id="flowTime"></span></div>
-  <div id="flows"></div>
+  <p class="takeaway" id="flowNote"></p><div id="flows"></div>
  </section>
  <section class="panel more">
-  <details id="details"><summary id="detailLabel">봉 모양과 지표 원값</summary><div id="raw"></div></details>
+  <details id="details"><summary id="detailLabel">봉 모양과 지표 원값</summary><p id="candleNote" class="takeaway"></p><div id="raw"></div></details>
  </section>
  <footer class="row"><span><b id="origin">OKX USDT 무기한</b> · 한국시간 · 진행 봉과 마감 봉 구분</span><a href="research.html#liq">BTC 청산맵</a><a href="research.html#chain">온체인</a><a href="research.html#chart">기존 BTC 분석</a></footer>
 </main>
 <dialog id="modal"><div class="row dialogTitle"><h2></h2><button data-i="x" class="sq end" id="dismiss" aria-label="닫기"></button></div><div id="content"></div></dialog>
-<script src="observation.js"></script><script src="tape.js"></script><script src="flow.js"></script><script src="stream.js"></script><script src="okx.js"></script><script src="wire.js"></script><script src="context.js"></script><script src="indicators.js"></script><script src="indicator-chart.js"></script><script src="outlook.js"></script><script src="overview.js"></script>
+<script src="observation.js"></script><script src="tape.js"></script><script src="flow.js"></script><script src="stream.js"></script><script src="okx.js"></script><script src="wire.js"></script><script src="context.js"></script><script src="indicators.js"></script><script src="indicator-chart.js"></script><script src="outlook.js"></script><script src="timeframes.js"></script><script src="insights.js"></script><script src="overview.js"></script>
 </body>
 </html>
