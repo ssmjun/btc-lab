@@ -267,3 +267,20 @@ test('Keyboard and toolbar can reach both bounds, zoom to full history and reset
   assert.ok(key('0')&&h.window().span===24)
   assert.deepEqual(h.jumps,[])
 })
+
+test('A quarter-hour evidence refresh updates the panned chart label but never its time window',()=>{
+  const h=harness(),bars=history()
+  const t=bars.at(-1).closeTime
+  h.show(bars,{key:'BTC',asOf:t})
+  h.chart.pan(-1)
+  const frozen=h.window()
+  assert.equal(frozen.asOf,t)
+  assert.equal(frozen.atLatest,false)
+  for(const later of [bars,bars.concat(bar(180))]){
+    h.show(later,{key:'BTC',asOf:t+STEP})
+    assert.equal(h.window().asOf,t+STEP)
+    assert.equal(h.window().from,frozen.from)
+    assert.equal(h.window().to,frozen.to)
+    assert.equal(h.window().atLatest,false)
+  }
+})

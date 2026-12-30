@@ -56,7 +56,9 @@ const IndicatorChart = (() => {
   function notifyViewport(v, from, to) {
     if (!settings.onViewport) return
     const info = {
-      span: Math.round(v.width), from, to, atLatest: pinned === null,
+      // The analysis clock advances independently from a pinned chart, even
+      // when a longer chart period hasn't closed a new candle yet.
+      asOf: settings.asOf, span: Math.round(v.width), from, to, atLatest: pinned === null,
       canZoomIn: v.width > v.min, canZoomOut: v.width < v.max,
       canPanLeft: v.first > 0, canPanRight: pinned !== null
     }

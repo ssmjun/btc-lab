@@ -234,6 +234,7 @@ test('Price-only scenarios cover every region without altering the confirmed inp
       const anchor=history[15].at(-1-n).closeTime
       const state=read(history,{type,digits,anchor,flow:OBSERVATION.flows[symbol]})
       assert.ok(state.ready)
+      if(state.fixedScenario)assert.match(state.fixedScenario.title,/^(관망|상승 우세|하락 우세)$/)
       const copy=structuredClone(state),tick=10**(-digits)
       const prices=state.rows.filter(r=>r.next===anchor+width(15))
         .flatMap(r=>[r.pivot,r.high,r.low,r.vwap].filter(Number.isFinite))

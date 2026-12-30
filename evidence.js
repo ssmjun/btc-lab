@@ -82,9 +82,9 @@
     const askText=ask===null?'체결 자료 없음':ask>=50?'매도호가 체결 '+ask.toFixed(1)+'%':'매수호가 체결 '+(100-ask).toFixed(1)+'%'
     const oiText=finite(oi)?'미결제약정 '+fixed(oi,2)+'%':'미결제약정 자료 없음'
     const detail='최근 1시간 가격 '+fixed(change,2)+'% · '+askText+' · '+oiText
-    const reason='한 시간 동안 가격이 '+(p>0?'올랐고':p<0?'내렸고':'보합이고')+' '+
-      (fromOI>0&&p>0||fromOI<0&&p<0?'미결제약정도 '+fixed(oi,2)+'% 늘었습니다.':
-       fromOI?'미결제약정은 '+fixed(oi,2)+'% 줄었습니다.':askText+'입니다.')
+    const reason='최근 1시간 가격 '+fixed(change,2)+'%, '+
+      (fromOI*p>0?'미결제약정 '+fixed(oi,2)+'%로 계약이 늘었습니다.':
+       fromOI?'미결제약정 '+fixed(oi,2)+'%로 계약이 줄었습니다.':askText+'입니다.')
     const summary=ask===null&&!finite(oi)?'수급 자료 없음':!p?'가격 보합':fromOI*p<0?'계약 감소':
       fromTape*p<0?'체결·가격 엇갈림':points?p>0?'상승 뒷받침':'하락 뒷받침':'방향 미확인'
     return {id:'flow',name:category.flow,available:ask!==null||finite(oi),points,summary,detail,reason,ask,oi,change,discount:points*p<0,
@@ -193,7 +193,7 @@
       if(b.dir>0)switches.push({when,op:'gte',value:b.value,dir:b.dir,title:title(b.dir)})
     }
     const first=tests[0]
-    return {switches,fixed:switches.length||!first?null:{dir:first.dir,title:first.title}}
+    return {switches,fixed:switches.length||!first?null:{dir:first.dir,title:title(first.dir)}}
 
   }
   return Object.freeze({read,preview})

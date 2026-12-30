@@ -474,8 +474,10 @@ const whatIf='<h3>다음 종가만 바꿔 보면</h3><p>다음 15분봉과 동�
 const how='<h3>관점은 어떻게 정하나요?</h3><p>15분·1시간·4시간 순으로 1배·2배·3배의 가중치를 두고 각 항목의 평균을 냅니다. 수급은 최근 한 시간만 한 번 반영합니다. 점수를 더해 +2.5 이상이면 상승, −2.5 이하면 하락을 검토합니다. 이격이나 감점 외에 같은 방향을 지지하는 항목이 두 개 이상이어야 우세로 표시합니다. 나머지는 관망입니다.</p><p>점수는 판단을 설명하기 위해 정한 규칙입니다. 수익률이나 적중 확률을 의미하지 않습니다. 자료가 없는 항목은 0점이며 거래소가 마감 수급을 늦게 제공하면 같은 시각의 판단이 보완됩니다.</p>'
 function evidenceView(unavailable){
  const s=decision
+ const summary=f=>f.id==='flow'&&!cutoff&&liveWanted&&flowPending&&base.venue==='binance'&&!num(f.oi)?
+    (f.available?'체결 반영 · OI 대기':'수급 집계 중'):f.summary
  $('contributions').innerHTML=unavailable?'':s.factors.map(f=>
-   '<button type="button" data-factor="'+f.id+'" aria-haspopup="dialog"><span>'+f.name+'<b class="'+tone(f.points)+'">'+(f.available?pts(f.points):'—')+'</b></span><small>'+f.summary+'</small></button>'
+   '<button type="button" data-factor="'+f.id+'" aria-haspopup="dialog"><span>'+f.name+'<b class="'+tone(f.points)+'">'+(f.available?pts(f.points):'—')+'</b></span><small>'+summary(f)+'</small></button>'
  ).join('')
  const at=timeLabel(anchor+STEP)
  $('ifShift').innerHTML=unavailable?'':'<span>'+at+' 종가만 바꾸면</span> '+(s.switches.length?s.switches.map(l=>
@@ -540,10 +542,10 @@ function syncViewport(v){
   $('chartNav').classList.toggle('panned',!v.atLatest)
   $('zoomSize').textContent=v.span+'봉'
   $('windowHint').hidden=v.atLatest
-  $('windowHint').textContent=v.atLatest?'':'차트 '+kst(v.from)+' – '+kst(v.to)+' · 지표는 '+kst(anchor)+' 기준'
+  $('windowHint').textContent=v.atLatest?'':'차트 '+kst(v.from)+' – '+kst(v.to)+' · 지표는 '+kst(v.asOf)+' 기준'
   $('windowHelp').hidden=!v.atLatest
 }
-const viewportOptions=()=>({span:initialSpan,key:[pair,minutes,base.venue,cutoff??'current'].join('/'),onViewport:syncViewport})
+const viewportOptions=()=>({span:initialSpan,asOf:anchor,key:[pair,minutes,base.venue,cutoff??'current'].join('/'),onViewport:syncViewport})
 $('plus').onclick=()=>IndicatorChart.zoom(1)
 $('minus').onclick=()=>IndicatorChart.zoom(-1)
 $('panBack').onclick=()=>IndicatorChart.pan(-1)
