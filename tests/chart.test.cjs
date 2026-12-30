@@ -284,3 +284,15 @@ test('A quarter-hour evidence refresh updates the panned chart label but never i
     assert.equal(h.window().atLatest,false)
   }
 })
+
+test('compressed history omits wide divergence tags while keeping confirmation details available',()=>{
+ const h=harness(),bars=Array.from({length:1800},(_,i)=>({...bar(i),rsi:50}))
+ const from=bars[780],to=bars[800]
+ bars[802].divergence={kind:'bullish',label:'상승 다이버전스',from:{time:from.time,price:95,rsi:40},
+   to:{time:to.time,price:94,rsi:48},confirmedAt:bars[802].closeTime,age:0}
+ h.show(bars,{span:1800})
+ assert.ok(!h.has('상승 다이버전스'))
+ assert.equal(h.lines.filter(l=>l.width===2.1).length,0)
+ h.show(bars,{span:100,seek:{time:bars[750].time,width:100}})
+ assert.ok(h.has('상승 다이버전스'))
+})

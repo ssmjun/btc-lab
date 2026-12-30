@@ -34,10 +34,20 @@ const Exploration = (() => {
     pending?.controller.abort()
     pending = failed = null
   }
+  function isFiveYears() {
+    if (!context?.long || !position?.atLatest) return false
+    const days = position.width * context.minutes / 1440
+    return days >= 1825 && days <= 1834
+  }
   function message() {
     const active = position && !position.atLatest
+    const fitted = isFiveYears()
+    const partial = context?.long && date.min > fiveYearsEarlier(context.opts.asOf ?? context.through)
+    const label = fitted ? '최근 보기' : context?.long ? (partial ? '전체 보기' : '5년 전체') : '5년 전'
+    if (years.textContent !== label) years.textContent = label
+    years.title = fitted ? '최근 봉으로 배율과 날짜 복원' : context?.long ? '기간 전체를 한 화면에 표시' : '5년 전 첫 구간으로 이동'
     const text = pending ? '과거 봉 불러오는 중…' : failed?.reason ||
-      (active ? '차트만 이동 · 분석 시점 유지' : '한국시간 · 차트만 이동')
+      (active ? '차트만 이동 · 분석 시점 유지' : fitted ? '5년 · 확대해서 세부 봉 보기' : '한국시간 · 차트만 이동')
     if (status.textContent !== text) status.textContent = text
     retry.hidden = !failed
     nav.classList.toggle('readingHistory', !!active || !!pending || !!failed)
@@ -167,7 +177,7 @@ const Exploration = (() => {
       load({target, seek})
     }
   }
-  years.onclick = () => go(context.long ? context.preset : date.min, context.long)
+  years.onclick = () => isFiveYears() ? reset() : go(context.long ? context.preset : date.min, context.long)
   $('historyForm').onsubmit = event => { event.preventDefault(); go(date.value) }
   retry.onclick = () => { if (failed) load(failed.job) }
 
@@ -199,8 +209,6 @@ const Exploration = (() => {
       date.min = min
       date.max = max
       if (changed || atMax) date.value = max
-      years.textContent = long ? (partial ? '전체 보기' : '5년 전체') : '5년 전'
-      years.title = long ? '기간 전체를 한 화면에 표시' : '5년 전 첫 구간으로 이동'
     }
     if (archive) {
       // If a right-edge window touches the live feed, extend it with newly

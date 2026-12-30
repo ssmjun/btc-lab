@@ -229,3 +229,16 @@ test('latest preserves a zoom wider than the local feed, and overlay changes red
   assert.equal(h.view().to,now)
   assert.equal(h.view().span,wide)
 })
+
+test('the five-year fit control doubles as a return to the recent view',()=>{
+ for(const m of [1440,10080]){
+   const h=harness()
+   h.show(m);h.preset()
+   assert.equal(h.elements.historyYears.textContent,'최근 보기')
+   h.preset()
+   assert.equal(h.view().span,96)
+   assert.ok(h.view().atLatest)
+   assert.equal(h.elements.historyDate.value,h.elements.historyDate.max)
+   assert.equal(h.elements.historyYears.textContent,'5년 전체')
+ }
+})

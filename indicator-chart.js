@@ -169,6 +169,9 @@ const IndicatorChart = (() => {
   function divergences(confirmed, x, y, rsiY, left, right, top, base, compact) {
     const indices = new Map(confirmed.map((b, i) => [b.time, i]))
     const notes = new Map(), tags = []
+    // On compressed multi-year views retain the pivot and hover details
+    // without spanning dozens of neighbouring candles with a text label.
+    const dense = x(1) - x(0) < 1.8
     const events = []
     for (const b of confirmed) {
       const d = b.divergence
@@ -185,6 +188,12 @@ const IndicatorChart = (() => {
     for (const {d, first, second} of events.reverse()) {
       const bullish = d.kind === 'bullish', color = bullish ? up : down
       const a = x(first), b = x(second)
+      if (dense) {
+        const yy = clamp(y(d.to.price) + (bullish ? 7 : -7), top + 3, base - 3)
+        rectangle(b - 2.6, yy - 2.6, 5.2, 5.2, '#09111a')
+        rectangle(b - 1.7, yy - 1.7, 3.4, 3.4, color)
+        continue
+      }
       function connect(ya, yb) {
         line(a, ya, b, yb, '#09111ae8', [], 4.4)
         line(a, ya, b, yb, color, [], 2.1)

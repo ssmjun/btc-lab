@@ -33,7 +33,7 @@
    const short=rows.slice(0,3),long=rows.slice(3),day=long[0]
    const title=titleFor(rows)!=='혼조'?rows.length+'개 주기 모두 '+titleFor(rows):
      long.length===2&&titleFor(short)!==titleFor(long)?'단기·장기 엇갈림':'주기별 혼조'
-   const tag=long.length===2?'일·주봉 '+titleFor(long):day?day.name+' 20선 '+side(day.dir):'장기 봉 확인 중'
+   const tag=long.length===2?(titleFor(long)==='혼조'?long.map(r=>r.name+' '+side(r.dir)).join(' · '):'일·주봉 '+titleFor(long)):day?day.name+' 20선 '+side(day.dir):'장기 봉 확인 중'
    const same=short.every(r=>r.dir===short[0].dir)&&short[0].dir
    const part=short.map(r=>r.name+' '+side(r.dir)).join(' / ')
    const first=same?'단기 세 주기는 모두 20선 '+side(same)+'입니다.':'20선 기준으로 '+part+'입니다.'
