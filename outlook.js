@@ -26,7 +26,7 @@
     return {b, slope, position, lean, chain, long, stacked}
   }
 
-  function read(view, minutes, type = 'sma') {
+  function read(view, minutes, type = 'sma', trend = null) {
     const frame = label[minutes]
     const a = (view?.[minutes] || []).filter(complete)
     const b = a.at(-1), prev = a.at(-2)
@@ -68,7 +68,7 @@
     const divText = divergence > 0 ? '가격 저점은 낮아졌지만 같은 시점의 RSI는 높아졌습니다.' : '가격 고점은 높아졌지만 같은 시점의 RSI는 낮아졌습니다.'
     let title,why,counter,confirm,invalidate,levels
     if (breakout) {
-      title = dir>0?'고점 돌파로 상승 흐름 우세':'저점 이탈로 하락 흐름 우세'
+      title = frame+(dir>0?' 고점 돌파 · 안착 확인':' 저점 이탈 · 회복 여부 확인')
       why = '직전 20봉 '+tail+'을 종가로 '+(dir>0?'넘었습니다.':'이탈했습니다.')+' '+(crossText||'종가는 '+gapText+'입니다.')
     } else if (!dir) {
       title = divergence ? (divergence>0?'하락 압력 둔화, 반등 미확인':'상승 압력 둔화, 조정 미확인') :
@@ -127,12 +127,16 @@
       const forward = breakout ? (dir>0?b.high:b.low) : top
       const candidates = [forward, ...periods.map(n=>b['ma'+n])].filter(v=>valid(v) && cmp(v,b.close)===dir)
       const target = candidates.length ? (dir>0?Math.min(...candidates):Math.max(...candidates)) : forward
-      const pivot = breakout ? top : position(20)===dir ? b.ma20 : (dir>0 ? b.priorLow : b.priorHigh)
+      const sameBar = trend?.minutes===minutes && trend.closeTime===b.closeTime && trend.dir===dir
+      const moving = sameBar && valid(trend.exitValue) ? trend.exitValue : b.ma20
+      const pivot = breakout ? top : position(20)===dir ? moving : (dir>0 ? b.priorLow : b.priorHigh)
       levels=[{value:target,op:dir>0?'gt':'lt'},{value:pivot,op:dir>0?'lte':'gte'}]
       confirm = next+price(target)+' '+side(dir)+'에서 마감하면 '+direction+' 흐름이 강해집니다.'
-      invalidate = next+price(pivot)+(dir>0?' 이하로':' 이상으로')+' 마감하면 '+direction+' 관점을 거둡니다.'
+      invalidate = next+price(pivot)+(dir>0?' 이하로':' 이상으로')+' 마감하면 '+
+        (breakout?(dir>0?'고점 돌파가':'저점 이탈이')+' 무효가 됩니다.':
+         position(20)===dir&&sameBar?'20선 기준 '+(dir>0?'강세':'약세')+'가 풀립니다.':direction+' 관점을 거둡니다.')
     }
-    return {title,why,counter,confirm,invalidate,levels,bias:dir>0?'up':dir<0?'down':'neutral'}
+    return {title,why,counter,confirm,invalidate,levels,breakout,bias:dir>0?'up':dir<0?'down':'neutral'}
   }
   return Object.freeze({ read })
 })

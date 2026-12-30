@@ -273,10 +273,13 @@ function distances(){
  }).join(''))
 }
 function emphasize(text){return text.replace(/[0-9]{1,3}(?:,[0-9]{3})+(?:[.][0-9]+)?/g,x=>'<em>'+x+'</em>')}
+function singleOutlook(){
+ return Outlook.read(view,minutes,type,overview?.rows?.find(r=>r.minutes===minutes))
+}
 function readBar(b){
- const r=Outlook.read(view,minutes,type),dir=r.bias
+ const r=singleOutlook(),dir=r.bias
  const c=dir==='up'?'up':dir==='down'?'down':'accent'
- const next=dir==='neutral'?['상방','하방']:['강화','무효']
+ const next=dir==='neutral'?['상방','하방']:['강화',r.breakout>0?'돌파 무효':r.breakout<0?'이탈 무효':'무효']
  const tag=cutoff?'복기':!liveWanted?'저장본':!aligned(pair,minutes)||!fresh()?'직전 마감':'마감'
  $('readLabel').textContent=names[minutes]+'봉 해석 · '+tag
  const d=b.divergence
@@ -423,7 +426,18 @@ function summarize(){
  ruleStatus()
 }
 function ruleStatus(){
- const v=marketStale()?null:mark(pair,15)
+ const v=marketStale()||source==='saved'&&!streaming()?null:mark(pair,15)
+ const candidate=Timeframes.preview(overview,v)
+ const show=!!candidate&&!!liveBar(pair,15)&&candidate.when>Date.now()
+ $('ifClose').hidden=!show
+ if(show){
+   const text='현재가로 '+timeLabel(candidate.when)+' 마감 시'
+   if($('ifWhen').textContent!==text)$('ifWhen').textContent=text
+   if($('ifOutcome').textContent!==candidate.title){
+     $('ifOutcome').textContent=candidate.title
+     $('ifOutcome').className=candidate.core?tone(candidate.core):'accent'
+   }
+ }
  for(const [i,l] of (overview?.levels||[]).entries()){
    const item=$('distance'+i)
    if(!item)continue
@@ -512,7 +526,7 @@ function modal(title,content){
 }
 $('dismiss').onclick=()=>$('modal').close()
 $('help').onclick=()=>modal('지표 읽기',
-  '<h3>종합 관점과 개별 봉 해석</h3><p>종합은 1시간과 4시간 종가의 20선 위아래로 정하고 15분으로 반등·조정을 구분합니다. 상단의 SMA 20 또는 EMA 20을 누르면 기준을 볼 수 있습니다. 다음 봉의 20선 변화를 반영하므로 지금 표시된 이평값과 다를 수 있습니다. 차트 옆 강화·무효 기준은 선택한 봉의 직전 구조와 현재 이평값을 고정해서 비교합니다.</p>'+
+  '<h3>종합 관점과 개별 봉 해석</h3><p>종합은 1시간과 4시간 종가의 20선 위아래로 정하고 15분으로 반등·조정을 구분합니다. 상단의 SMA 20 또는 EMA 20을 누르면 기준을 볼 수 있습니다. 다음 봉의 20선 변화를 반영하므로 지금 표시된 이평값과 다를 수 있습니다. 차트 옆 돌파·이탈 무효는 직전 20봉 고저를 기준으로 합니다. 이평선 기준의 강세·약세 해제는 상단과 같은 다음 봉의 20선을 씁니다.</p>'+
   '<p>이평 이격을 ATR 14로 나눠 0.25배 이내를 근접, 2배 이상을 큰 이격으로 표시합니다. 주도 체결량 해석에서는 매수 비중이 55% 이상이면 매수 우위, 45% 이하면 매도 우위로 봅니다. 이 구분은 화면 해석용 기준입니다.</p>'+
   '<h3>시간을 맞춰 비교하기</h3><p>BTC·ETH 시세는 진행 봉 기준이며 등락률은 24시간 전 15분 마감 종가와 비교합니다. 차트에서 진행 봉을 구분해 표시하고 관점은 마감된 봉만 사용합니다. 시간대마다 마지막 마감 시각이 다를 수 있습니다. 이전 봉 버튼이나 아래 슬라이더로 복기하면 그 시점까지의 자료로 모든 지표를 다시 표시합니다.</p>'+
   '<h3>직전 20봉의 경계</h3><p>선택한 봉을 제외한 직전 20봉의 최고가와 최저가입니다. 종가가 범위 밖에서 끝나야 돌파나 이탈로 표시합니다. 꼬리만 경계를 넘고 돌아온 경우는 따로 표시합니다. 차트 위 지표 이름을 누르면 각 선을 숨기거나 켤 수 있습니다.</p>'+
@@ -529,7 +543,7 @@ $('json').onclick=()=>{
     const a=series[s][m],b=a[endIndex(a,anchor)]
     return [m,{...b,...Flow.read(flows[s],b.closeTime)}]
   })))
-  const payload={symbol:pair,combined:overview,interpretation,source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:Outlook.read(view,minutes,type),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
+  const payload={symbol:pair,combined:overview,nextClosePreview:$('ifClose').hidden?null:Timeframes.preview(overview,mark(pair,15)),interpretation,source:cutoff?'replay':streaming()?'websocket':source,session,receivedAt:cutoff?null:streaming()?feed.received[pair]:base.asOf,observedAt:anchor,live:liveBar(),projected:provisional(),outlook:singleOutlook(),market:venueName[base.venue]+' USDT perpetual',asOf:anchor,minutes,observations:packets}
   modal('마감봉 지표 JSON','<div class="row"><b>'+pair+' · '+names[minutes]+'</b><button id="save" class="outline end">두 종목 저장</button></div><pre id="packet"></pre>')
   $('packet').textContent=JSON.stringify(packets[pair][minutes],null,2)
   $('save').onclick=()=>{
@@ -573,7 +587,7 @@ function checkAlert(){
 $('alarm').onclick=()=>openAlert()
 $('story').onclick=e=>{
  const index=e.target.closest('[data-threshold]')?.dataset.threshold
- if(index!==undefined&&levels[index]&&liveBar())openAlert(levels[index])
+ if(index!==undefined&&levels[index]&&liveBar())openAlert({...levels[index],when:current().closeTime+minutes*60000,m:minutes})
 }
 function openAlert(level){
  const m=level?.m||minutes

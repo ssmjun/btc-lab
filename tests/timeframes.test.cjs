@@ -151,3 +151,43 @@ test('Saved BTC and ETH thresholds and the adjacent tick match independent nativ
     }
   }
 })
+
+test('The what-if preview changes only the horizons due at the next quarter',()=>{
+  const { preview }=require('../timeframes')
+  const { read:single }=require('../outlook')
+  const four=boundary(anchor,240)
+  for(const at of [four+width(15),four+width(45),four+width(225)]){
+    const view=scenario([1,-1,-1],at)
+    const state=read(view,{anchor:at})
+    const copy=structuredClone(state)
+    assert.equal(preview(state,null),null)
+    for(const price of [95,99,99.1,101,101.1,110]){
+      const future=grid(m=>boundary(at+width(15),m)===boundary(at,m)?view[m]:
+            [...view[m],nextBar(view[m],m,price,'sma')])
+      const next=read(future,{anchor:at+width(15)})
+      const result=preview(state,price)
+      assert.equal(result.core,next.core)
+      assert.equal(result.short,next.rows[0].dir)
+      assert.equal(result.when,at+width(15))
+    }
+    assert.deepEqual(state,copy)
+    // These candles broke out: the failed breakout belongs to the old boundary.
+    const o=single(view,15,'sma',state.rows[0])
+    assert.equal(o.levels[1].value,view[15].at(-1).priorHigh)
+  }
+})
+
+test('In-range trend invalidations use the same moving threshold as the dashboard',()=>{
+ const single=require('../outlook').read
+ for(const type of ['sma','ema'])for(const d of [-1,1]){
+    const view=grid(m=>native(Array.from({length:50},(_,i)=>{
+      const close=1000+d*i
+      return {...candle(boundary(anchor,m)-(50-i)*width(m),close),high:close+2,low:close-2}
+    }),m,{type}))
+    const data=read(view,{anchor,type,digits:1})
+    const o=single(view,60,type,data.rows[1])
+    assert.equal(o.levels[1].value,data.levels[1].value)
+    assert.equal(o.levels[1].op,data.levels[1].op)
+    assert.match(o.invalidate,/20선 기준/)
+ }
+})

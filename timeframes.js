@@ -44,6 +44,9 @@
                        (touch?Math.floor(tick):Math.ceil(tick)-1)/scale
       return {m:row.minutes,when:row.next,op:d>0?'gte':'lte',value,title,both}
     }
+    for(const r of rows){
+      if(r.dir)r.exitValue=level(r,-r.dir,'',r.pivot,true).value
+    }
     const title=core?describe(core)+' 우세':'관망'
     let timing,why,compare
     if(core){
@@ -78,5 +81,19 @@
     }
     return {ready:true,anchor,type,core,title,timing,why,compare,rows,levels,same}
   }
-  return Object.freeze({read})
+  // A live what-if uses a single close for the frames actually ending at
+  // the next quarter hour. All other frames retain their confirmed side.
+  function preview(state,price){
+    if(!state?.ready||!good(price))return null
+    const when=state.anchor+step(15)
+    const sides=state.rows.map(r=>{
+      if(r.next!==when)return r.dir
+      const weight=state.type==='ema'?19/21:19/20
+      return direction(price,price-weight*(price-r.pivot))
+    })
+    const core=sides[1]===sides[2]?sides[1]:0
+    return {when,core,short:sides[0],title:(core?describe(core)+' 우세':'관망')+
+      (core===state.core?' 유지':' 전환')+' · 15분 '+strength(sides[0])}
+  }
+  return Object.freeze({read,preview})
 })

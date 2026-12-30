@@ -170,3 +170,13 @@ form label{display:block;font-size:.92rem;color:#afbdd0;margin:12px 0}form input
  .ruleValue small{font-size:.77rem}
  #ticker{grid-template-columns:66px minmax(20px,1fr) 116px}
 }
+
+#scenarios{display:flex;flex-direction:column;justify-content:center;min-width:0}
+#scenarios #closeRules{flex:1;margin:10px 0 8px}
+#scenarios .closeRule{padding-top:0;padding-bottom:0;gap:2px}
+#ifClose{margin:0 clamp(12px,1.5vw,24px);padding:8px 0 10px;border-top:1px solid #2a3440;display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#acbcd1;font-size:.87rem}
+#ifOutcome{font-weight:630}
+.reading #story .case{grid-template-columns:56px 1fr}
+@media(max-width:1010px){#scenarios #closeRules{margin:0}#scenarios .closeRule{padding:8px 15px}}
+@media(max-width:700px){#ifClose{font-size:.81rem;gap:3px 9px;padding:9px 0}#scenarios .closeRule{padding:8px 12px}}
+@media(max-width:395px){#ifClose{font-size:.77rem}#scenarios .closeRule{padding:7px 10px}.closeRule strong{font-size:.81rem}}
